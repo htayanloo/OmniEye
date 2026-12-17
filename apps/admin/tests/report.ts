@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   summarize,
   duration,
-  persianDate,
+  formatDate,
   type ReportEvent,
 } from "../src/report.ts";
 import { workbook } from "../src/workbook.ts";
@@ -43,10 +43,10 @@ test("multiple visits exclude breaks and presence-only events", () => {
     2,
     "06:00:00",
     360,
-    "کامل",
+    "Complete",
   ]);
   assert.equal(r.details.rows.length, 5);
-  assert.equal(persianDate("2026-03-21"), "1405/01/01");
+  assert.equal(formatDate("2026-03-21"), "21/03/2026");
   assert.equal(duration(27 * 3600000), "27:00:00");
 });
 test("duplicate entries keep the first start and unmatched exits add no time", () => {
@@ -59,7 +59,7 @@ test("duplicate entries keep the first start and unmatched exits add no time", (
   ]);
   assert.equal(r.elapsed, 7200000);
   assert.equal(r.review, 1);
-  assert.match(String(r.daily.rows[0][9]), /ورود تکراری/);
+  assert.match(String(r.daily.rows[0][9]), /Duplicate entry/);
 });
 test("different people and Tehran days cannot complete each other's visits", () => {
   const r = summarize([
@@ -72,15 +72,18 @@ test("different people and Tehran days cannot complete each other's visits", () 
   assert.equal(r.people, 3);
   assert.equal(r.review, 3);
   assert.equal(r.daily.rows.length, 4);
-  assert.equal(r.daily.rows[0][9], "فقط حضور");
+  assert.equal(r.daily.rows[0][9], "Presence only");
 });
 test("xlsx includes both sheets and names as escaped text", async () => {
   const r = summarize([event(10, "ورود")]);
   const blob = workbook([r.daily, r.details]);
   const text = await blob.text();
   assert.ok(text.startsWith("PK"));
-  assert.match(text, /خلاصه روزانه/);
-  assert.match(text, /ریز رویدادها/);
+  assert.match(text, /rightToLeft="0"/);
+  assert.match(text, /<t xml:space="preserve">Entry<\/t>/);
+  assert.doesNotMatch(text, /ورود/);
+  assert.match(text, /Daily summary/);
+  assert.match(text, /Event details/);
   assert.match(text, /=نمونه &amp; &lt;عکس&gt;/);
   assert.doesNotMatch(text, /<f>/);
 });

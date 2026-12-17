@@ -1,14 +1,14 @@
 import { shiftReport } from "./shifts.ts";
 import { useEffect, useState } from "react";
 import { ApiError, request } from "./api.ts";
-import { duration, persianDate, summarize, today } from "./report.ts";
+import { duration, formatDate, summarize, today } from "./report.ts";
 import { workbook } from "./workbook.ts";
 
 type Directory = {
   groups: [number, number, string][];
   people: [number, number, string, number | null, number][];
 };
-const fa = (n: number) => n.toLocaleString("fa-IR");
+const numberLabel = (n: number) => n.toLocaleString("en-US");
 const pageSize = 50;
 
 export function Reports({ shifts = false }: { shifts?: boolean }) {
@@ -34,14 +34,14 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
       .then((r) => r.json())
       .then(setDirectory)
       .catch(() => {
-        if (!ctrl.signal.aborted) warn("فهرست افراد دریافت نشد.");
+        if (!ctrl.signal.aborted) warn("Could not load people.");
       });
     return () => ctrl.abort();
   }, []);
   async function load() {
     setReport(undefined);
     warn("");
-    if (!start || !end || end < start) return warn("بازه تاریخ را بررسی کنید.");
+    if (!start || !end || end < start) return warn("Check the date range.");
     setBusy(true);
     try {
       const response = await request(
@@ -60,8 +60,8 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
     } catch (e) {
       warn(
         e instanceof ApiError && e.status === 413
-          ? "بیش از ۲۰ هزار ردیف پیدا شد. بازه را کوتاه‌تر یا فرد و گروه را مشخص کنید."
-          : "گزارش دریافت نشد. تاریخ‌ها و ارتباط سرور را بررسی کنید.",
+          ? "More than 20,000 rows found. Shorten the date range or select a person or group."
+          : "Could not load report. Check dates and server connection.",
       );
     } finally {
       setBusy(false);
@@ -91,7 +91,7 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
       >
         <fieldset disabled={busy} className="report-filters">
           <label>
-            از تاریخ
+            Start date
             <input
               type="date"
               dir="ltr"
@@ -99,10 +99,10 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
               value={start}
               onChange={(e) => setStart(e.target.value)}
             />
-            <bdi>{persianDate(start)}</bdi>
+            <bdi>{formatDate(start)}</bdi>
           </label>
           <label>
-            تا تاریخ
+            End date
             <input
               type="date"
               dir="ltr"
@@ -110,10 +110,10 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
               value={end}
               onChange={(e) => setEnd(e.target.value)}
             />
-            <bdi>{persianDate(end)}</bdi>
+            <bdi>{formatDate(end)}</bdi>
           </label>
           <label>
-            گروه
+            Group
             <select
               value={group}
               onChange={(e) => {
@@ -121,7 +121,7 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
                 setPerson("");
               }}
             >
-              <option value="">همه گروه‌ها</option>
+              <option value="">All groups</option>
               {directory.groups.map(([id, , name]) => (
                 <option key={id} value={id}>
                   {name}
@@ -130,9 +130,9 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
             </select>
           </label>
           <label>
-            فرد
+            Person
             <select value={person} onChange={(e) => setPerson(e.target.value)}>
-              <option value="">همه افراد</option>
+              <option value="">All people</option>
               {directory.people
                 .filter((p) => !group || p[3] === Number(group))
                 .map(([id, , name]) => (
@@ -142,69 +142,69 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
                 ))}
             </select>
           </label>
-          <button>{busy ? "در حال دریافت…" : "نمایش گزارش"}</button>
+          <button>{busy ? "Loading…" : "Show report"}</button>
         </fieldset>
       </form>
       {shifts ? (
         <p>
-          تاریخ شروع شیفت به وقت تهران ملاک است. تا دو ساعت پیش و پس از شیفت
-          بررسی می‌شود. در فاصله کوتاه، مرز دو شیفت وسط فاصله است. تأخیر پس از
-          مهلت ورود و اضافه‌کاری از حضور ثبت‌شده بیرون ساعت شیفت محاسبه می‌شود.
-          زمان‌های ناقص در جمع نیستند. غیبت احتمالی را با سوابق دوربین بررسی
-          کنید. شیفت‌های مرخصی، مأموریت و تعطیل در جمع کارکرد و غیبت وارد
-          نمی‌شوند.
+          Reports use the shift start date in Tehran time. Events up to two hours before and after each shift
+          are included. For nearby shifts, the midpoint separates the two periods. Late time starts after
+          the grace period. Overtime includes recorded presence outside scheduled hours.
+          Incomplete intervals are excluded from totals. Check possible absences against camera
+          records. Shifts marked as leave, business trips and holidays
+          are excluded from work and absence totals.
         </p>
       ) : (
         <p>
-          بازه شامل هر دو روز به وقت تهران است. گروه فعلی فرد ملاک است. فقط
-          فاصله بین ورود و خروج کامل در همان روز به مدت حضور اضافه می‌شود.
+          Both dates are included in Tehran time. The person’s current group is used. Only
+          complete entry and exit pairs on the same day count toward time worked.
         </p>
       )}
       {error && <p role="alert">{error}</p>}
       {report &&
         sheet &&
         (sheet.rows.length === 0 ? (
-          <div role="status">موردی برای این فیلترها پیدا نشد.</div>
+          <div role="status">No results for these filters.</div>
         ) : (
           <>
             <div className="report-totals">
               <div>
-                افراد<strong>{fa(report.people)}</strong>
+                People<strong>{numberLabel(report.people)}</strong>
               </div>
               <div>
-                {shifts ? "شیفت‌های افراد" : "رویدادها"}
-                <strong>{fa(report.details.rows.length)}</strong>
+                {shifts ? "Scheduled shifts" : "Events"}
+                <strong>{numberLabel(report.details.rows.length)}</strong>
               </div>
               <div>
-                مجموع نفرساعت
+                Total person-hours
                 <strong dir="ltr">{duration(report.elapsed)}</strong>
               </div>
               <div>
-                {shifts ? "شیفت‌های نیازمند بررسی" : "روزهای نیازمند بررسی"}
-                <strong>{fa(report.review)}</strong>
+                {shifts ? "Shifts to review" : "Days to review"}
+                <strong>{numberLabel(report.review)}</strong>
               </div>
               {"absent" in report && (
                 <>
                   <div>
-                    غیبت احتمالی<strong>{fa(report.absent)}</strong>
+                    Possible absence<strong>{numberLabel(report.absent)}</strong>
                   </div>
                   <div>
-                    مرخصی<strong>{fa(report.exceptions.leave)}</strong>
+                    Leave<strong>{numberLabel(report.exceptions.leave)}</strong>
                   </div>
                   <div>
-                    مأموریت<strong>{fa(report.exceptions.mission)}</strong>
+                    Business trip<strong>{numberLabel(report.exceptions.mission)}</strong>
                   </div>
                   <div>
-                    تعطیل رسمی<strong>{fa(report.exceptions.holiday)}</strong>
+                    Public holiday<strong>{numberLabel(report.exceptions.holiday)}</strong>
                   </div>
                   <div>
-                    تأخیر<strong dir="ltr">{duration(report.late)}</strong>
+                    Late arrival<strong dir="ltr">{duration(report.late)}</strong>
                   </div>
                   <div>
-                    تعجیل<strong dir="ltr">{duration(report.early)}</strong>
+                    Early departure<strong dir="ltr">{duration(report.early)}</strong>
                   </div>
                   <div>
-                    اضافه‌کاری
+                    Overtime
                     <strong dir="ltr">{duration(report.extra)}</strong>
                   </div>
                 </>
@@ -223,7 +223,7 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
                   {s.title}
                 </button>
               ))}
-              <button onClick={download}>دریافت Excel</button>
+              <button onClick={download}>Download Excel</button>
             </div>
             <div className="report-scroll">
               <table>
@@ -256,15 +256,15 @@ export function Reports({ shifts = false }: { shifts?: boolean }) {
                   className="ghost"
                   onClick={() => go(page - 1)}
                 >
-                  قبلی
+                  Previous
                 </button>
-                صفحه {fa(page + 1)} از {fa(pages)}
+                Page {numberLabel(page + 1)} of {numberLabel(pages)}
                 <button
                   disabled={page + 1 === pages}
                   className="ghost"
                   onClick={() => go(page + 1)}
                 >
-                  بعدی
+                  Next
                 </button>
               </div>
             )}

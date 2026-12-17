@@ -15,6 +15,14 @@ pub(super) struct Frame {
 #[derive(Clone, Default)]
 pub(super) struct Pool(Arc<AsyncMutex<Option<Worker>>>);
 
+#[derive(Clone, Copy)]
+pub(super) struct CameraMode {
+    pub id: i32,
+    pub revision: i32,
+    pub objects: bool,
+    pub faces: bool,
+}
+
 struct Worker {
     child: Child,
     last_used: Instant,
@@ -60,6 +68,7 @@ impl Worker {
         jpeg: &[u8],
         thumbnails: bool,
         pose_only: bool,
+        camera: Option<CameraMode>,
     ) -> std::io::Result<Vec<u8>> {
         let pipe = self
             .child
@@ -68,7 +77,15 @@ impl Worker {
             .ok_or_else(|| std::io::Error::other("missing stdin"))?;
         // Bit 31 requests face thumbnails for monitoring. Bit 30 skips identity matching.
         let header = jpeg.len() as u32 | ((thumbnails as u32) << 31) | ((pose_only as u32) << 30);
-        pipe.write_u32(header).await?;
+        // Bit 29 prefixes dashboard JPEGs with camera ID and revision.
+        let mode = camera.map_or(0, |c| {
+            (1 << 29) | ((c.objects as u32) << 28) | ((!c.faces as u32) << 27)
+        });
+        pipe.write_u32(header | mode).await?;
+        if let Some(c) = camera {
+            pipe.write_i32(c.id).await?;
+            pipe.write_i32(c.revision).await?;
+        }
         pipe.write_all(jpeg).await?;
         pipe.flush().await?;
         let output = self
@@ -90,14 +107,14 @@ pub(super) async fn inspect(
     State(s): State<App>,
     Json(frame): Json<Frame>,
 ) -> Result<([(&'static str, &'static str); 1], Vec<u8>)> {
-    analyze(&s, &decode(frame)?, false).await
+    process(&s, &decode(frame)?, false, false, None).await
 }
 
 pub(super) async fn pose(
     State(s): State<App>,
     Json(frame): Json<Frame>,
 ) -> Result<([(&'static str, &'static str); 1], Vec<u8>)> {
-    process(&s, &decode(frame)?, false, true).await
+    process(&s, &decode(frame)?, false, true, None).await
 }
 
 fn decode(frame: Frame) -> Result<Vec<u8>> {
@@ -112,8 +129,9 @@ pub(super) async fn analyze(
     s: &App,
     jpeg: &[u8],
     thumbnails: bool,
+    camera: CameraMode,
 ) -> Result<([(&'static str, &'static str); 1], Vec<u8>)> {
-    process(s, jpeg, thumbnails, false).await
+    process(s, jpeg, thumbnails, false, Some(camera)).await
 }
 
 async fn process(
@@ -121,6 +139,7 @@ async fn process(
     jpeg: &[u8],
     thumbnails: bool,
     pose_only: bool,
+    camera: Option<CameraMode>,
 ) -> Result<([(&'static str, &'static str); 1], Vec<u8>)> {
     let mut slot = s.webcam.0.try_lock().map_err(|_| Code::TOO_MANY_REQUESTS)?;
     if !jpeg.starts_with(&[0xff, 0xd8, 0xff]) || jpeg.len() > mjpeg::MAX_FRAME {
@@ -134,7 +153,7 @@ async fn process(
     };
     let bytes = timeout(
         Duration::from_secs(12),
-        worker.exchange(jpeg, thumbnails, pose_only),
+        worker.exchange(jpeg, thumbnails, pose_only, camera),
     )
     .await
     .map_err(|_| Code::GATEWAY_TIMEOUT)?

@@ -11,15 +11,15 @@ export function FaceResult({
   return (
     <div className="face-result">
       <div className="row">
-        <h3>{time ? "نتیجه فریم · " + time : "نتیجه آزمایش"}</h3>
+        <h3>{time ? "Frame result · " + time : "Test result"}</h3>
         {clear && (
           <button className="ghost" onClick={clear}>
-            بستن نتیجه
+            Close result
           </button>
         )}
       </div>
       <div className="frame">
-        <img src={image} alt="فریم آزمایش وب‌کم" />
+        <img src={image} alt="Webcam test frame" />
         {result.faces.map((face, i) => (
           <div
             key={i}
@@ -32,33 +32,33 @@ export function FaceResult({
             }}
           >
             <bdi>
-              {(i + 1).toLocaleString("fa-IR")} ·{" "}
-              {face.name ?? (result.gallery ? "ناشناس" : "چهره")}
+              {(i + 1).toLocaleString("en-US")} ·{" "}
+              {face.name ?? (result.gallery ? "Unknown" : "Face")}
             </bdi>
           </div>
         ))}
       </div>
       <div role={time ? undefined : "status"}>
         {!result.faces.length && (
-          <p>چهره‌ای پیدا نشد. نور و فاصله از دوربین را بررسی کنید.</p>
+          <p>No face detected. Check lighting and distance from the camera.</p>
         )}
         {!result.gallery && (
           <p>
-            هیچ فردی برای تطبیق آماده نیست. در بخش افراد، وضعیت پردازش عکس‌ها را
-            بررسی کنید.
+            No profiles are ready for matching. Check photo processing status in
+            People.
           </p>
         )}
-        {result.truncated && <p>فقط ۱۰ چهره اول بررسی شدند.</p>}
+        {result.truncated && <p>Only the first 10 faces were checked.</p>}
         {result.gallery > 0 && result.faces.length > 0 && (
           <>
             <ol>
               {result.faces.map((face, i) => (
                 <li key={i}>
                   {face.score === null ? (
-                    "تطبیق معتبر پیدا نشد"
+                    "No valid match found"
                   ) : (
                     <>
-                      {face.name} · شناسه {face.id} · شباهت{" "}
+                      {face.name} · ID {face.id} · Similarity{" "}
                       <bdi>{face.score.toFixed(3)}</bdi>
                     </>
                   )}
@@ -66,8 +66,8 @@ export function FaceResult({
               ))}
             </ol>
             <p>
-              تطبیق با {result.gallery.toLocaleString("fa-IR")} فرد انجام شد.
-              امتیاز شباهت، احتمال درستی نتیجه نیست.
+              Compared with {result.gallery.toLocaleString("en-US")} people.
+              A similarity score is not a probability of a correct match.
             </p>
           </>
         )}

@@ -36,8 +36,8 @@ test("overnight work subtracts breaks and entrance grace", () => {
   assert.equal(r.early, 30 * minute);
   assert.equal(r.elapsed, 365 * minute);
   assert.equal(r.extra, 0);
-  assert.equal(r.daily.rows[0][6], "06:00:00 روز بعد");
-  assert.deepEqual(r.details.rows[0].slice(4), [365, 15, 30, 0, "کامل"]);
+  assert.equal(r.daily.rows[0][6], "06:00:00 Next day");
+  assert.deepEqual(r.details.rows[0].slice(4), [365, 15, 30, 0, "Complete"]);
 });
 test("overtime counts paired presence outside shift, excluding gaps", () => {
   const r = shiftReport([
@@ -65,12 +65,12 @@ test("no absence before cutoff or for incomplete observations", () => {
   assert.deepEqual(
     r.daily.rows.map((row) => row.at(-1)),
     [
-      "غیبت احتمالی",
-      "شروع نشده",
-      "در حال اجرا",
-      "در انتظار تکمیل",
-      "نیاز به بررسی",
-      "نیاز به بررسی",
+      "Possible absence",
+      "Not started",
+      "In progress",
+      "Awaiting completion",
+      "Needs review",
+      "Needs review",
     ],
   );
 });

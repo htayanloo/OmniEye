@@ -1,12 +1,13 @@
+import { roleLabel } from "./roleLabel.ts";
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon.tsx";
 import { NetworkScene } from "./NetworkScene.tsx";
 import { request } from "./api.ts";
 import type { Camera } from "./model.ts";
 import { activity, equipment, groups } from "./overview.ts";
-import { today } from "./report.ts";
+import { eventSource, today } from "./report.ts";
 import { Dashboard } from "./Dashboard.tsx";
-const fa = (n: number) => n.toLocaleString("fa-IR");
+const numberLabel = (n: number) => n.toLocaleString("en-US");
 const series = ["ورود", "خروج", "حضور"];
 const colors = ["#19e5cd", "#ffbc59", "#59a8ff"];
 function Trends({ hours }: { hours: number[][] }) {
@@ -19,15 +20,15 @@ function Trends({ hours }: { hours: number[][] }) {
       <div className="chart-key">
         {series.map((s, i) => (
           <span key={s} style={{ color: colors[i] }}>
-            {s}{" "}
-            {fa(
+            {roleLabel(s)}{" "}
+            {numberLabel(
               hour === undefined
                 ? hours.reduce((sum, h) => sum + h[i], 0)
                 : hours[hour][i],
             )}
           </span>
         ))}
-        <span>{hour === undefined ? "امروز" : "ساعت " + fa(hour)}</span>
+        <span>{hour === undefined ? "Today" : "Time " + numberLabel(hour)}</span>
       </div>
       <svg viewBox="0 0 480 105" preserveAspectRatio="none" aria-hidden="true">
         {[6, 37, 69, 100].map((y) => (
@@ -67,13 +68,13 @@ function Trends({ hours }: { hours: number[][] }) {
             onFocus={() => focus(i)}
             onBlur={() => focus(undefined)}
             aria-label={
-              "ساعت " +
+              "Time " +
               i +
               " " +
-              series.map((s, n) => s + " " + h[n]).join("، ")
+              series.map((s, n) => roleLabel(s) + " " + h[n]).join(", ")
             }
           >
-            {i % 3 === 0 ? fa(i) : ""}
+            {i % 3 === 0 ? numberLabel(i) : ""}
           </button>
         ))}
       </div>
@@ -87,7 +88,7 @@ type Props = {
   refresh: (rows: Camera[]) => void;
 };
 export function Overview({ cameras, go, filter, refresh }: Props) {
-  const [role, setRole] = useState("همه");
+  const [role, setRole] = useState("All");
   const [live, setLive] = useState(false);
   const [stats, show] = useState<ReturnType<typeof activity>>();
   const [error, warn] = useState("");
@@ -117,7 +118,7 @@ export function Overview({ cameras, go, filter, refresh }: Props) {
       } catch (e) {
         if (!ctrl.signal.aborted) {
           show(undefined);
-          warn(e instanceof Error ? e.message : "خطای دریافت اطلاعات");
+          warn(e instanceof Error ? e.message : "Could not load data");
         }
       } finally {
         if (!ctrl.signal.aborted) timer = window.setTimeout(load, 60000);
@@ -129,34 +130,34 @@ export function Overview({ cameras, go, filter, refresh }: Props) {
       clearTimeout(timer);
     };
   }, [live, refresh]);
-  const recent = role === "همه" ? stats?.recent : stats?.byRole[role];
+  const recent = role === "All" ? stats?.recent : stats?.byRole[role];
   const nodes = equipment(cameras);
   const enabled = cameras.filter((c) => c.enabled).length;
   const percent = cameras.length
     ? Math.round((enabled * 100) / cameras.length)
     : 0;
   const metrics = [
-    ["camera", "کل دوربین‌ها", cameras.length, "cameras"],
-    ["monitor", "دوربین‌های فعال", enabled, "cameras"],
+    ["camera", "Total cameras", cameras.length, "cameras"],
+    ["monitor", "Active cameras", enabled, "cameras"],
     [
       "zone",
-      "محدوده‌های ثبت‌شده",
+      "Configured zones",
       cameras.reduce((n, c) => n + c.zones.length, 0),
       "cameras",
     ],
-    ["people", "افراد با تردد امروز", stats?.people, "events"],
-    ["events", "ترددهای امروز", stats?.total, "events"],
+    ["people", "People seen today", stats?.people, "events"],
+    ["events", "Today’s events", stats?.total, "events"],
   ] as const;
   return (
     <>
       <div className="overview-tabs">
         <button aria-pressed={!live} onClick={() => setLive(false)}>
           <Icon name="grid" />
-          نمای کلی
+          Overview
         </button>
         <button aria-pressed={live} onClick={() => setLive(true)}>
           <Icon name="play" />
-          پخش زنده
+          Live view
         </button>
       </div>
       {live ? (
@@ -169,7 +170,7 @@ export function Overview({ cameras, go, filter, refresh }: Props) {
                 <Icon name={icon} />
                 <span>
                   {title}
-                  <b>{count === undefined ? "—" : fa(count)}</b>
+                  <b>{count === undefined ? "—" : numberLabel(count)}</b>
                 </span>
               </button>
             ))}
@@ -183,17 +184,17 @@ export function Overview({ cameras, go, filter, refresh }: Props) {
             />
             <section className="event-stream">
               <h2>
-                آخرین ترددهای امروز
-                <button onClick={() => go("events")}>گزارش‌ها</button>
+                Latest events today
+                <button onClick={() => go("events")}>Reports</button>
               </h2>
               <div className="role-picker">
-                {["همه", ...series].map((item) => (
+                {["All", ...series].map((item) => (
                   <button
                     key={item}
                     aria-pressed={role === item}
                     onClick={() => setRole(item)}
                   >
-                    {item}
+                    {roleLabel(item)}
                   </button>
                 ))}
               </div>
@@ -201,26 +202,26 @@ export function Overview({ cameras, go, filter, refresh }: Props) {
                 <div className="last-event" key={i}>
                   <strong>
                     {row[3]}
-                    <small>{row[5]}</small>
+                    <small>{eventSource(row[5], row[8])}</small>
                   </strong>
-                  <em data-role={row[6]}>{row[6]}</em>
+                  <em data-role={row[6]}>{roleLabel(row[6])}</em>
                   <time dir="ltr">{row[1].slice(11)}</time>
                 </div>
               ))}
               {!recent?.length && (
                 <p>
                   {error
-                    ? "گزارش در دسترس نیست"
+                    ? "Report unavailable"
                     : stats
-                      ? "ترددی با این فیلتر ثبت نشده است."
-                      : "در حال دریافت…"}
+                      ? "No events match these filters."
+                      : "Loading…"}
                 </p>
               )}
             </section>
           </div>
           <div className="overview-panels">
             <section>
-              <h2>وضعیت دوربین‌ها</h2>
+              <h2>Camera status</h2>
               <div className="equipment-health">
                 <div
                   className="ring"
@@ -228,14 +229,14 @@ export function Overview({ cameras, go, filter, refresh }: Props) {
                     background: `conic-gradient(var(--primary) ${percent}%,#354253 0)`,
                   }}
                 >
-                  <b>{cameras.length ? fa(percent) + "٪" : "—"}</b>
+                  <b>{cameras.length ? numberLabel(percent) + "%" : "—"}</b>
                 </div>
                 <div>
-                  {["فعال", "غیرفعال", "تحت شبکه", "وب‌کم"].map((label, i) => (
+                  {["Active", "Inactive", "Network", "Webcam"].map((label, i) => (
                     <div key={label}>
                       {label}
                       <b>
-                        {fa(
+                        {numberLabel(
                           [
                             enabled,
                             cameras.length - enabled,
@@ -250,16 +251,16 @@ export function Overview({ cameras, go, filter, refresh }: Props) {
               </div>
             </section>
             <section>
-              <h2>تردد ساعتی امروز</h2>
+              <h2>Hourly events today</h2>
               {stats ? (
                 <Trends hours={stats.hours} />
               ) : (
-                <p>{error ? "گزارش در دسترس نیست" : "در حال دریافت…"}</p>
+                <p>{error ? "Report unavailable" : "Loading…"}</p>
               )}
             </section>
             <section>
               <h2>
-                دوربین‌ها<button onClick={() => setLive(true)}>پخش زنده</button>
+                Cameras<button onClick={() => setLive(true)}>Live view</button>
               </h2>
               <div className="camera-summary">
                 {cameras.map((camera, i) => (
@@ -275,13 +276,13 @@ export function Overview({ cameras, go, filter, refresh }: Props) {
                     <Icon name="camera" />
                     <strong>{camera.name}</strong>
                     <span data-enabled={camera.enabled}>
-                      {camera.enabled ? "فعال" : "غیرفعال"}
+                      {camera.enabled ? "Active" : "Inactive"}
                     </span>
                   </button>
                 ))}
                 {!cameras.length && (
                   <button onClick={() => go("cameras")}>
-                    مدیریت دوربین‌ها
+                    Manage cameras
                   </button>
                 )}
               </div>

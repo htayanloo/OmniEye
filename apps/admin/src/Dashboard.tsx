@@ -1,3 +1,8 @@
+import { liveEngines } from "./engines.ts";
+import { useDesks } from "./Desks.tsx";
+import { deskStatus, type DeskRow } from "./deskModel.ts";
+import { today } from "./report.ts";
+import { roleLabel } from "./roleLabel.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FaceRail } from "./FaceRail.tsx";
 import { request, type FaceTest } from "./api.ts";
@@ -14,17 +19,19 @@ import {
   type LiveCamera,
 } from "./dashboardModel.ts";
 
-const fa = (n: number) => n.toLocaleString("fa-IR");
-const time = () => new Date().toLocaleTimeString("fa-IR");
+const numberLabel = (n: number) => n.toLocaleString("en-US");
+const time = () => new Date().toLocaleTimeString("en-GB");
 type Update = { url?: string; time?: string; error?: string; fps?: number };
 type Match = { text: string; time: string; at: number; result?: FaceTest };
 function LiveImage({
   name,
   url,
+  desks,
   result,
 }: {
   name: string;
   url: string;
+  desks: DeskRow[];
   result?: FaceTest;
 }) {
   const [size, measure] = useState("");
@@ -51,12 +58,34 @@ function LiveImage({
           dir="ltr"
           href={url}
           download={name + ".jpg"}
-          title="دانلود عکس با وضوح اصلی"
-          aria-label={"دانلود تصویر " + name + " " + size}
+          title="Download full-resolution image"
+          aria-label={"Download image " + name + " " + size}
         >
           {size} ↓
         </a>
       )}
+      {desks.map(row => (
+        <div key={row.desk.id} className="desk-outline" data-state={deskStatus(row)}
+          style={{
+            left: row.desk.x * 100 + "%", top: row.desk.y * 100 + "%",
+            width: row.desk.width * 100 + "%", height: row.desk.height * 100 + "%",
+          }}>
+          <b>{row.desk.name} · {row.person || deskStatus(row)}</b>
+        </div>
+      ))}
+      {result?.objects?.map((box, i) => (
+        <div
+          key={"object-" + i}
+          className="monitor-box scene-box"
+          data-person={box.label === "person"}
+          style={{
+            left: box.x * 100 + "%", top: box.y * 100 + "%",
+            width: box.width * 100 + "%", height: box.height * 100 + "%",
+          }}
+        >
+          <b>{box.label} · {Math.round(box.score * 100)}%</b>
+        </div>
+      ))}
       {result?.faces.map((face, i) => (
         <div
           key={i}
@@ -77,7 +106,7 @@ function LiveImage({
               bottom: face.y < 0.15 ? "auto" : "100%",
             }}
           >
-            {face.name ?? (result.gallery ? "ناشناس" : "بدون مرجع")}
+            {face.name ?? (result.gallery ? "Unknown" : "No reference")}
           </b>
         </div>
       ))}
@@ -105,7 +134,7 @@ function Expand({ name }: { name: string }) {
       document.removeEventListener("keydown", exit);
     };
   }, []);
-  const title = (expanded ? "خروج از تمام‌صفحه" : "تمام‌صفحه") + " · " + name;
+  const title = (expanded ? "Exit full screen" : "Full screen") + " · " + name;
   return (
     <button
       ref={button}
@@ -139,12 +168,25 @@ function Expand({ name }: { name: string }) {
 function Wall({
   cameras,
   recognition,
+  objects,
   onFaces,
 }: {
   cameras: LiveCamera[];
   recognition: boolean;
+  objects: boolean;
   onFaces?: (batch: Sighting[]) => void;
 }) {
+  const { rows: deskRows } = useDesks(today(), 0, 1440, objects);
+  const [sceneStatus, setSceneStatus] = useState("");
+  async function resetScene(id: number, revision: number, name: string) {
+    if (!confirm("Use the next scene as the new reference for " + name + "?")) return;
+    try {
+      await request("dashboard/" + id + "/" + revision + "/scene", "DELETE");
+      setSceneStatus(name + " · Reference will reset on the next analysis.");
+    } catch {
+      setSceneStatus(name + " · Could not reset the scene reference.");
+    }
+  }
   const [feeds, setFeeds] = useState<Record<number, Update>>({});
   const [matches, setMatches] = useState<Record<number, Match>>({});
   const latest = useRef(new Map<number, number>());
@@ -197,7 +239,7 @@ function Wall({
           update({
             error:
               message +
-              (seconds ? " تلاش دوباره تا " + fa(seconds) + " ثانیه دیگر" : ""),
+              (seconds ? " Retrying in " + numberLabel(seconds) + " seconds" : ""),
           });
         },
       );
@@ -214,22 +256,27 @@ function Wall({
     clock - (latest.current.get(id) ?? -Infinity) < 3000;
   useEffect(() => {
     setMatches({});
-    if (!recognition) return;
+    if (!recognition && !objects) return;
     let generation = 0;
     let latestResult: FaceTest | undefined;
     let checked = 0;
+    const active = cameras.filter(camera => {
+      const mode = liveEngines(camera[5], camera[6], recognition, objects);
+      return mode.faces || mode.analyzeScene;
+    });
+    if (!active.length) return;
     return cycleMatches(
-      cameras,
+      active,
       (id) => fresh(id, performance.now()),
       async (camera, signal) => {
         const [id, revision] = camera;
+        const mode = liveEngines(camera[5], camera[6], recognition, objects);
         const at = Date.now();
         checked = performance.now();
         latestResult = undefined;
         generation = epoch.current.get(id) ?? 0;
         const response = await request(
-          `dashboard/${id}/${revision}/recognize` +
-            (onFaces ? "?thumbnails=true" : ""),
+          `dashboard/${id}/${revision}/recognize?faces=${mode.faces}&objects=${mode.analyzeScene}&thumbnails=${!!onFaces && mode.archive}`,
           "POST",
           undefined,
           signal,
@@ -244,7 +291,18 @@ function Wall({
           result.faces.length
         )
           onFaces(sightings(camera, result, at));
-        return faceSummary(result);
+        const parts = mode.faces ? [faceSummary(result)] : [];
+        if (mode.analyzeScene) {
+          const boxes = result.objects ?? [];
+          const bodies = boxes.filter(box => box.label === "person").length;
+          const items = boxes.length - bodies;
+          // A visible face can confirm presence even when the body is occluded.
+          const count = Math.max(bodies, result.faces.length);
+          if (mode.objects) parts.unshift(items + (items === 1 ? " object" : " objects"));
+          if (mode.people) parts.unshift(count + (count === 1 ? " person" : " people"));
+          if (mode.desks && !mode.people && !mode.objects) parts.unshift("Desk monitoring");
+        }
+        return parts.join(" · ");
       },
       (id, text) => {
         if (generation === (epoch.current.get(id) ?? 0))
@@ -254,16 +312,18 @@ function Wall({
           }));
       },
     );
-  }, [recognition, cameras, onFaces]);
+  }, [recognition, objects, cameras, onFaces]);
 
   const connected = cameras.filter(([id]) => fresh(id, now)).length;
   return (
     <>
       <div className="wall-summary">
-        {fa(connected)} از {fa(cameras.length)} دوربین این صفحه متصل است
+        {numberLabel(connected)} of {numberLabel(cameras.length)} cameras on this page connected
       </div>
+      {sceneStatus && <p role="status">{sceneStatus}</p>}
       <div className="wall" data-cols={Math.ceil(Math.sqrt(cameras.length))}>
-        {cameras.map(([id, , name, role]) => {
+        {cameras.map(([id, revision, name, role, , settings, hasDesks]) => {
+          const mode = liveEngines(settings, hasDesks, recognition, objects);
           const feed = feeds[id];
           const live = fresh(id, now) && feed?.url;
           const match = matches[id];
@@ -272,11 +332,18 @@ function Wall({
               <div className="tile-title">
                 <i
                   className="stream-light"
-                  aria-label={live ? "متصل" : feed?.error ? "قطع" : "در انتظار"}
+                  aria-label={live ? "Connected" : feed?.error ? "Offline" : "Pending"}
                 />
                 <h3 title={name}>{name}</h3>
-                <em data-role={role}>{role}</em>
+                <em data-role={role}>{roleLabel(role)}</em>
                 {live && <time>{feed.time}</time>}
+                {mode.objects && live && (
+                  <button className="ghost scene-reset" title="Reset scene reference"
+                    aria-label={"Reset scene reference for " + name}
+                    onClick={() => resetScene(id, revision, name)}>
+                    <Icon name="refresh" />
+                  </button>
+                )}
                 <Expand name={name} />
               </div>
               <div className="screen">
@@ -284,8 +351,9 @@ function Wall({
                   <LiveImage
                     name={name}
                     url={live}
+                    desks={mode.desks ? deskRows?.filter(row => row.camera === id && row.revision === revision) ?? [] : []}
                     result={
-                      recognition && match && now - match.at < 1500
+                      (mode.faces || mode.analyzeScene) && match && now - match.at < 1500
                         ? match.result
                         : undefined
                     }
@@ -294,11 +362,11 @@ function Wall({
                   <div className="waiting">
                     <Icon name="camera" />
                     {feed?.error ??
-                      (feed?.url ? "در انتظار فریم تازه…" : "در حال اتصال…")}
+                      (feed?.url ? "Waiting for a fresh frame…" : "Connecting…")}
                   </div>
                 )}
                 <span className={live ? "on-air" : "offline"}>
-                  {live ? "متصل" : feed?.error ? "قطع" : "در انتظار"}
+                  {live ? "Connected" : feed?.error ? "Offline" : "Pending"}
                 </span>
                 {live && (
                   <bdi>
@@ -306,15 +374,15 @@ function Wall({
                   </bdi>
                 )}
               </div>
-              {recognition && (
+              {(mode.faces || mode.analyzeScene) && (
                 <div className="tile-match">
                   <Icon name="people" />
                   <span>
                     {live
                       ? match
                         ? match.text
-                        : "در انتظار تشخیص…"
-                      : "تصویر زنده در دسترس نیست"}
+                        : "Waiting for analysis…"
+                      : "Live view unavailable"}
                   </span>
                   {live && match && <time>{match.time}</time>}
                 </div>
@@ -340,6 +408,7 @@ export function Dashboard({
   const [requested, go] = useState(0);
   const [paused, pause] = useState(false);
   const [hidden, hide] = useState(document.hidden);
+  const [objects, detectObjects] = useState(true);
   const [recognition, recognize] = useState(monitoring);
   const [history, save] = useState<Sighting[]>([]);
   const append = useMemo(
@@ -377,7 +446,7 @@ export function Dashboard({
         );
         warn("");
       } catch {
-        if (!ctrl.signal.aborted) warn("فهرست دوربین‌ها دریافت نشد.");
+        if (!ctrl.signal.aborted) warn("Could not load cameras.");
       }
       if (!ctrl.signal.aborted) timer = setTimeout(load, 20000);
     }
@@ -399,23 +468,23 @@ export function Dashboard({
         {monitoring && visible.length > 0 && (
           <div className="layout-select">
             <Icon name="grid" />
-            چیدمان نما
+            Layout
             <div
               className="source-picker"
               role="group"
-              aria-label="چیدمان دوربین‌ها"
+              aria-label="Camera layout"
             >
               {[1, 4, 9, 16].map((n) => (
                 <button
                   key={n}
-                  aria-label={fa(n) + " دوربین"}
+                  aria-label={numberLabel(n) + " Camera"}
                   aria-pressed={layout === n}
                   onClick={() => {
                     choose(n);
                     go(0);
                   }}
                 >
-                  {fa(n)}
+                  {numberLabel(n)}
                 </button>
               ))}
             </div>
@@ -425,45 +494,55 @@ export function Dashboard({
           <>
             <button className="ghost" onClick={() => pause(!paused)}>
               <Icon name={paused ? "play" : "pause"} />
-              {paused ? "ادامه پخش" : "مکث"}
+              {paused ? "Resume" : "Pause"}
+            </button>
+            <button
+              aria-pressed={objects}
+              disabled={paused}
+              className="ghost recognition-toggle"
+              onClick={() => detectObjects(!objects)}
+            >
+              <Icon name="camera" />
+              People &amp; objects
+              <i aria-hidden="true" />
             </button>
             <button
               aria-pressed={recognition}
               disabled={paused}
               className="ghost recognition-toggle"
-              title={recognition ? "توقف تشخیص" : "شروع تشخیص"}
+              title={recognition ? "Stop recognition" : "Start recognition"}
               onClick={() => recognize(!recognition)}
             >
               <Icon name="scan" />
-              تشخیص چهره
+              Face recognition
               <i aria-hidden="true" />
             </button>
           </>
         )}
         <button className="ghost" onClick={() => refresh((n) => n + 1)}>
           <Icon name="refresh" />
-          به‌روزرسانی
+          Refresh
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
       {!data ? (
-        !error && <p>در حال دریافت فهرست دوربین‌ها…</p>
+        !error && <p>Loading cameras…</p>
       ) : !visible.length ? (
         <section className="no-camera">
           <Icon name="camera" />
-          <h3>دوربین تحت شبکه فعالی وجود ندارد</h3>
-          <button onClick={manage}>مدیریت دوربین‌ها</button>
+          <h3>No active network cameras</h3>
+          <button onClick={manage}>Manage cameras</button>
         </section>
       ) : (
         <>
           {monitoring && data.limit < Math.min(layout, data.cameras.length) && (
             <p className="capacity-note">
-              ظرفیت سرور {fa(data.limit)} دوربین در هر صفحه است. برای افزایش،
-              PREVIEW_LIMIT را تغییر دهید.
+              Server capacity is {numberLabel(data.limit)} cameras per page. To increase it, change
+              PREVIEW_LIMIT on the server.
             </p>
           )}
           <div className="row dash-pager" hidden={total === 1}>
-            <span>{fa(data.cameras.length)} دوربین فعال تحت شبکه</span>
+            <span>{numberLabel(data.cameras.length)} active network cameras</span>
             {total > 1 && (
               <>
                 <button
@@ -471,17 +550,17 @@ export function Dashboard({
                   disabled={!page}
                   onClick={() => go(page - 1)}
                 >
-                  قبلی
+                  Previous
                 </button>
                 <span>
-                  صفحه {fa(page + 1)} از {fa(total)}
+                  Page {numberLabel(page + 1)} of {numberLabel(total)}
                 </span>
                 <button
                   className="ghost"
                   disabled={page === total - 1}
                   onClick={() => go(page + 1)}
                 >
-                  بعدی
+                  Next
                 </button>
               </>
             )}
@@ -493,19 +572,27 @@ export function Dashboard({
                   key={visible.map((c) => c[0] + "-" + c[1]).join(",")}
                   cameras={visible}
                   recognition={recognition}
+                  objects={objects}
                   onFaces={monitoring ? append : undefined}
                 />
               ) : (
-                <p>پخش متوقف است.</p>
+                <p>Playback paused.</p>
               )}
               <details className="monitor-help">
-                <summary>نحوهٔ تشخیص و ذخیرهٔ تصاویر</summary>
+                <summary>How recognition and scene alerts work</summary>
                 <p>
-                  تشخیص، کل تصویر دوربین‌های همین صفحه را به نوبت بررسی می‌کند.
-                  نام و امتیاز شباهت مربوط به آخرین بررسی است. رویداد تردد ثبت
-                  نمی‌شود.
+                  People &amp; objects uses the first view of each camera as a reference.
+                  Open Alerts to review people and changes that persist for at least
+                  two seconds. Use the reset icon beside the camera name after moving
+                  a camera. These switches control this view within each camera’s engine settings. The background
+                  monitor continues independently.
+                </p>
+                <p>
+                  Recognition checks each full camera frame on this page in turn.
+                  Names and similarity scores reflect the last check. Attendance events are
+                  not recorded.
                   {monitoring &&
-                    " کادرها مربوط به آخرین بررسی هستند. تصاویر در آرشیو چهره‌ها ذخیره می‌شوند."}
+                    " Boxes reflect the last check. Images are saved only for cameras with Face archive enabled."}
                 </p>
               </details>
             </div>

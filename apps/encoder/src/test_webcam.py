@@ -92,6 +92,17 @@ class PortraitTests(unittest.TestCase):
         self.assertEqual([(f["name"], f["portrait"]) for f in result["faces"]],
                          [("known", "photo1"), (None, "photo2")])
 
+    @patch("webcam.portrait", return_value="photo")
+    def test_internal_tracking_even_without_enrolled_people(self, portrait):
+        db, encoder = Mock(), Mock()
+        db.execute.return_value.fetchone.return_value = (0,)
+        encoder.detect.return_value = (Mock(shape=(100, 100, 3)), [[5, 5, 20, 20]])
+        encoder.feature.return_value = [1.0] + [0.0] * 127
+        face = inspect_frame(db, encoder, b"jpeg", .55, True)["faces"][0]
+        self.assertEqual(face["feature"], encoder.feature.return_value)
+        self.assertNotIn("feature", inspect_frame(db, encoder, b"jpeg", .55)["faces"][0])
+        encoder.feature.assert_called_once()
+
     @patch("webcam.inspect_frame", return_value={"faces":[]})
     def test_flag_is_per_frame(self, inspect):
         import io

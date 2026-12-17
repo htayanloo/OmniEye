@@ -8,19 +8,19 @@ export function photoCameras(cameras: Camera[]) {
 }
 
 function compress(source: CanvasImageSource, width: number, height: number) {
-  if (!width || !height) throw Error("هنوز تصویری از دوربین دریافت نشده است.");
+  if (!width || !height) throw Error("No camera image received yet.");
   const canvas = document.createElement("canvas");
   const scale = Math.min(1, 768 / Math.max(width, height));
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw Error("ثبت تصویر ممکن نشد.");
+  if (!ctx) throw Error("Could not capture image.");
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   for (const quality of [0.88, 0.74, 0.55]) {
     const url = canvas.toDataURL("image/jpeg", quality);
     if (url.length <= 466666) return url;
   }
-  throw Error("حجم تصویر زیاد است.");
+  throw Error("Image too large.");
 }
 
 export function webcamPhoto(source: HTMLVideoElement) {
@@ -33,7 +33,7 @@ async function photo(source: PhotoSource) {
     !["image/jpeg", "image/png", "image/webp"].includes(source.type) ||
     source.size > 10_000_000
   )
-    throw Error("تصویر باید JPEG، PNG یا WebP و حداکثر ۱۰ مگابایت باشد.");
+    throw Error("Use a JPEG, PNG or WebP image up to 10 MB.");
   const bitmap = await createImageBitmap(source);
   try {
     return compress(bitmap, bitmap.width, bitmap.height);
@@ -45,10 +45,10 @@ async function photo(source: PhotoSource) {
 export async function appendPhotos(current: string[], sources: PhotoSource[]) {
   const photos = [...current];
   if (sources.length + photos.length > photoLimit)
-    throw Error("حداکثر ۶ تصویر انتخاب کنید.");
+    throw Error("Select up to six images.");
   for (const source of sources) {
     const url = await photo(source);
-    if (photos.includes(url)) throw Error("تصویر تکراری است.");
+    if (photos.includes(url)) throw Error("Duplicate image.");
     photos.push(url);
   }
   return photos;

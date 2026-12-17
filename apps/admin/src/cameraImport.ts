@@ -60,14 +60,14 @@ export async function importCamera(
   let profiles = device.profile ?? (await readProfile(device, signal));
   if (profiles.auth && credentials)
     profiles = await readProfile(device, signal, credentials);
-  if (profiles.auth) throw new ApiError(422, "ورود ONVIF لازم است.");
+  if (profiles.auth) throw new ApiError(422, "ONVIF login required.");
   const paths = streamPaths(device.ip, profiles);
   for (const stream of paths) {
     signal.throwIfAborted();
     const camera: Camera = {
       kind: "rtsp",
       enabled: true,
-      name: "دوربین " + device.ip,
+      name: "Camera " + device.ip,
       role,
       stream,
       zones: [],
@@ -92,7 +92,7 @@ export async function importCamera(
         throw e;
     }
   }
-  throw Error("تصویر دریافت نشد. مسیر پخش را دستی بررسی کنید.");
+  throw Error("No image received. Check the stream path manually.");
 }
 
 export async function importBatch(
@@ -110,7 +110,7 @@ export async function importBatch(
     if (signal.aborted || stop()) break;
     report(device.ip, {
       state: "checking",
-      message: "در حال بررسی تصویر…",
+      message: "Checking image…",
     });
     try {
       const camera = await importCamera(
@@ -121,7 +121,7 @@ export async function importBatch(
       );
       save(camera);
       added++;
-      report(device.ip, { state: "added", message: "ثبت شد" });
+      report(device.ip, { state: "added", message: "Added" });
     } catch (error) {
       if (signal.aborted) break;
       failed++;
@@ -130,7 +130,7 @@ export async function importBatch(
           error instanceof ApiError && error.status === 422
             ? "login"
             : "failed",
-        message: error instanceof Error ? error.message : "ثبت انجام نشد.",
+        message: error instanceof Error ? error.message : "Could not save.",
       });
     }
   }
@@ -159,7 +159,7 @@ export async function checkVideo(
         device,
         status: {
           state: "login",
-          message: login ? "ورود ONVIF رد شد" : "نیاز به حساب ONVIF",
+          message: login ? "ONVIF login rejected" : "Account required for ONVIF",
         },
       };
     const paths = streamPaths(device.ip, profile);
@@ -207,8 +207,8 @@ export async function checkVideo(
         status: {
           state: "connected",
           message: used
-            ? "تصویر دریافت شد · با حساب"
-            : "تصویر دریافت شد · بدون رمز",
+            ? "Image received · with account"
+            : "Image received · without a password",
         },
       };
     }
@@ -219,7 +219,7 @@ export async function checkVideo(
         device: { ...device, profile },
         status: {
           state: "login",
-          message: login ? "ورود RTSP رد شد" : "نیاز به رمز RTSP",
+          message: login ? "RTSP login rejected" : "Password required for RTSP",
         },
       };
     if (e instanceof ApiError && [404, 424].includes(e.status))
@@ -229,23 +229,23 @@ export async function checkVideo(
           state: "failed",
           message:
             e.status === 404
-              ? "مسیر RTSP پیدا نشد"
-              : "پورت RTSP اتصال را نپذیرفت",
+              ? "RTSP path not found"
+              : "RTSP port connection refused",
         },
       };
     if (e instanceof ApiError && e.status === 429)
       return {
         device,
-        status: { state: "failed", message: "ظرفیت بررسی تکمیل است" },
+        status: { state: "failed", message: "Check capacity reached" },
       };
     if (e instanceof ApiError && e.status === 504)
       return {
         device,
-        status: { state: "failed", message: "پایان مهلت اتصال" },
+        status: { state: "failed", message: "Connection timed out" },
       };
   }
   return {
     device: { ...device, profile },
-    status: { state: "failed", message: "تصویر دریافت نشد" },
+    status: { state: "failed", message: "No image received" },
   };
 }

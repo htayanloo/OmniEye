@@ -1,0 +1,18 @@
+.planner fieldset.site-grid {margin:0;padding:0;border:0}
+.planner .site-stage p {padding:2px 14px 12px}
+.planner .site-space {height:clamp(345px,calc(100dvh - 385px),800px)}
+.planner .site-side {gap:8px}
+.planner .site-side h3:not(:first-child) {border-top:1px solid var(--stroke);padding-top:12px}
+.planner .site-side :is(select,input) {display:block;width:100%;margin:0}
+.planner .row {display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.plan-pos {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.planner [role=alert] {color:#ffd196;margin-bottom:12px}
+.plan-camera {position:absolute;background:#0d192ae6;color:#63e5bc;border-radius:6px;pointer-events:none;font-size:11px;padding:4px;transform:translate(-5px,-50%)}
+.planner [data-tool]::before {content:"";width:10px;height:10px;background:#6288ac;border-radius:2px}
+.planner [data-tool=w]::before {background:#bad3dc}
+.planner [data-tool=v]::before {background:#77dce8}
+.planner [data-tool=g]::before,.planner [data-tool=t]::before {background:#5ebb86}
+.planner [data-tool=d]::before {background:#edb579}
+.planner [data-tool="."]::before {background:transparent;border:1px dashed currentColor}
+.site-heading select {max-width:230px}
+.site-stage>.site-levels {max-height:125px;overflow:auto}

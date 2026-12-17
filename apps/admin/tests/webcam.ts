@@ -55,8 +55,8 @@ test("permission granted after leaving the page cannot keep a webcam on", async 
   assert.equal(stopped, true);
 });
 test("permission failures provide a localized message", () => {
-  assert.match(webcamError(new DOMException("", "NotAllowedError")), /اجازه/);
-  assert.match(webcamError(new DOMException("", "NotFoundError")), /پیدا نشد/);
+  assert.match(webcamError(new DOMException("", "NotAllowedError")), /Allow/);
+  assert.match(webcamError(new DOMException("", "NotFoundError")), /not found/);
 });
 
 test("webcam test sends one explicit frame to the authenticated API", async () => {

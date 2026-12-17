@@ -1,5 +1,5 @@
 import { kinds } from "./adjustmentModel.ts";
-import { duration, persianDate, type Sheet } from "./report.ts";
+import { duration, formatDate, type Sheet } from "./report.ts";
 export type ShiftRow = [
   day: string,
   id: number,
@@ -16,13 +16,13 @@ export type ShiftRow = [
   exception?: "leave" | "mission" | "holiday" | null,
 ];
 export const weekdays = [
-  "یکشنبه",
-  "دوشنبه",
-  "سه‌شنبه",
-  "چهارشنبه",
-  "پنجشنبه",
-  "جمعه",
-  "شنبه",
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
 ];
 export const clock = (minutes: number) =>
   String(Math.floor(minutes / 60)).padStart(2, "0") +
@@ -42,37 +42,37 @@ const fmt = new Intl.DateTimeFormat("en-GB", {
 const stamp = (ms: number) => fmt.format(new Date(ms));
 export function shiftReport(rows: ShiftRow[]) {
   const daily: Sheet = {
-    title: "کارکرد شیفت",
+    title: "Shift attendance",
     headers: [
-      "تاریخ شروع",
-      "شناسه",
-      "فرد",
-      "گروه",
-      "شیفت",
-      "شروع",
-      "پایان",
-      "اولین ورود",
-      "آخرین خروج",
-      "مدت حضور",
-      "تأخیر",
-      "تعجیل",
-      "اضافه‌کاری",
-      "وضعیت",
+      "Start date",
+      "ID",
+      "Person",
+      "Group",
+      "Shift",
+      "Start",
+      "End",
+      "First entry",
+      "Last exit",
+      "Time present",
+      "Late arrival",
+      "Early departure",
+      "Overtime",
+      "Status",
     ],
     rows: [],
   };
   const details: Sheet = {
-    title: "زمان‌ها به دقیقه",
+    title: "Times in minutes",
     headers: [
-      "تاریخ شروع",
-      "شناسه",
-      "فرد",
-      "شیفت",
-      "حضور",
-      "تأخیر",
-      "تعجیل",
-      "اضافه‌کاری",
-      "وضعیت",
+      "Start date",
+      "ID",
+      "Person",
+      "Shift",
+      "Presence",
+      "Late arrival",
+      "Early departure",
+      "Overtime",
+      "Status",
     ],
     rows: [],
   };
@@ -127,18 +127,18 @@ export function shiftReport(rows: ShiftRow[]) {
       exceptions[exception]++;
       status = kinds[exception];
       if (events[0][10] !== null) {
-        status += " · دارای تردد، نیاز به بررسی";
+        status += " · Needs review (events recorded)";
         review++;
       }
     } else if (now < cutoff) {
       status =
         now < start
-          ? "شروع نشده"
+          ? "Not started"
           : now < end
-            ? "در حال اجرا"
-            : "در انتظار تکمیل";
+            ? "In progress"
+            : "Awaiting completion";
     } else if (events[0][10] === null) {
-      status = "غیبت احتمالی";
+      status = "Possible absence";
       absent++;
     } else if (
       broken ||
@@ -147,10 +147,10 @@ export function shiftReport(rows: ShiftRow[]) {
       last === null ||
       worked <= outside
     ) {
-      status = "نیاز به بررسی";
+      status = "Needs review";
       review++;
     } else {
-      status = "کامل";
+      status = "Complete";
       const delay = Math.max(0, first - start - grace * 60000);
       const departure = Math.max(0, end - last);
       elapsed += worked;
@@ -159,16 +159,16 @@ export function shiftReport(rows: ShiftRow[]) {
       extra += outside;
       values = [worked, delay, departure, outside];
     }
-    const date = persianDate(day);
+    const date = formatDate(day);
     const empty = ["—", "—", "—", "—"];
     daily.rows.push([
       date,
       id,
       name,
-      group ?? "بدون گروه",
+      group ?? "No group",
       plan,
       stamp(start),
-      stamp(end) + (stamp(end) <= stamp(start) ? " روز بعد" : ""),
+      stamp(end) + (stamp(end) <= stamp(start) ? " Next day" : ""),
       first === null ? "—" : stamp(first),
       last === null ? "—" : stamp(last),
       ...(values.length ? values.map(duration) : empty),

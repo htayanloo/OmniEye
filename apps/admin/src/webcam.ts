@@ -19,14 +19,14 @@ export async function acquireCamera(
 export function webcamError(error: unknown) {
   switch ((error as Error)?.name) {
     case "NotAllowedError":
-      return "اجازه دسترسی به دوربین را در تنظیمات مرورگر فعال کنید.";
+      return "Allow camera access in your browser settings.";
     case "NotFoundError":
     case "OverconstrainedError":
-      return "دوربین پیدا نشد. اتصال دستگاه را بررسی کنید.";
+      return "Camera not found. Check the device connection.";
     case "NotReadableError":
-      return "وب‌کم در دسترس نیست. برنامه‌های دیگرِ استفاده‌کننده از دوربین را ببندید.";
+      return "Webcam unavailable. Close other apps using the camera.";
     default:
-      return "تصویر وب‌کم دریافت نشد. دوباره تلاش کنید.";
+      return "No webcam image received. Please try again.";
   }
 }
 
@@ -47,8 +47,8 @@ export async function recognizeContinuously(
   while (!signal.aborted) {
     const started = performance.now();
     const image = grab();
-    if (!image) throw Error("تصویر تازه از وب‌کم دریافت نشد.");
-    const time = new Date().toLocaleTimeString("fa-IR");
+    if (!image) throw Error("No fresh webcam frame received.");
+    const time = new Date().toLocaleTimeString("en-GB");
     const result = await inspect(image, signal);
     if (signal.aborted) return;
     display({ image, result, time });

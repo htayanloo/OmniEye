@@ -25,17 +25,17 @@ export function CameraLogins({
   return (
     <details className="camera-logins">
       <summary>
-        حساب‌های دوربین‌ها ({accounts.length.toLocaleString("fa")})
+        Camera accounts ({accounts.length.toLocaleString("en-US")})
       </summary>
       <p>
-        برای تست خودکار، IP همان دوربین را وارد کنید. حساب بدون IP را می‌توانید
-        بعد از جست‌وجو دستی انتخاب کنید. با بستن پنجره حساب‌ها پاک می‌شوند.
+        For automatic testing, enter the IP of the corresponding camera. Accounts without an IP can be
+        selected manually after discovery. Closing this window clears the accounts.
       </p>
       <div className="discovery-fields">
         <label>
-          نام حساب
+          Account name
           <input
-            placeholder="مثلاً ورودی اصلی"
+            placeholder="e.g. Main entrance"
             value={name}
             disabled={disabled}
             maxLength={50}
@@ -43,7 +43,7 @@ export function CameraLogins({
           />
         </label>
         <label>
-          IP برای تست خودکار
+          IP for automatic testing
           <input
             dir="ltr"
             placeholder="192.168.1.20"
@@ -53,7 +53,7 @@ export function CameraLogins({
           />
         </label>
         <label>
-          نام کاربری
+          Username
           <input
             dir="ltr"
             autoComplete="off"
@@ -64,7 +64,7 @@ export function CameraLogins({
           />
         </label>
         <label>
-          رمز عبور
+          Password
           <input
             dir="ltr"
             type="password"
@@ -98,30 +98,30 @@ export function CameraLogins({
             secret("");
           }}
         >
-          افزودن حساب
+          Add account
         </button>
       </div>
       {invalid && (
-        <small role="alert">IP محلی دوربین را بدون پورت وارد کنید.</small>
+        <small role="alert">Enter a local IP address without a port.</small>
       )}
       {taken && (
-        <small role="alert">برای این IP قبلاً حساب تعیین شده است.</small>
+        <small role="alert">An account for this IP already exists.</small>
       )}
       {duplicate && (
-        <small role="alert">نام دیگری برای این حساب انتخاب کنید.</small>
+        <small role="alert">Choose another account name.</small>
       )}
       {accounts.map((account) => (
         <div key={account.name} className="account-entry">
           <strong>{account.name}</strong>
           <bdi>{account.username}</bdi>
-          <bdi>{account.ip ?? "انتخاب دستی"}</bdi>
+          <bdi>{account.ip ?? "Manual selection"}</bdi>
           <button
             className="ghost"
             disabled={disabled}
             onClick={() => remove(account.name)}
-            aria-label={"حذف حساب " + account.name}
+            aria-label={"Remove account " + account.name}
           >
-            حذف
+            Delete
           </button>
         </div>
       ))}

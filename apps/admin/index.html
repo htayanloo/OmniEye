@@ -1,9 +1,133 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
-  <meta charset="utf-8" /><meta name="theme-color" content="#141b23" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  /><title>OmniEye | پنل مدیریت</title>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070f1c">
+  <meta name="description" content="Connect IP cameras, recognize enrolled employees and review attendance by shift on your own server with OmniEye.">
+  <title>OmniEye | Workplace cameras and attendance</title>
+  <link rel="stylesheet" href="/landing/home.css">
+  <script defer src="/landing/home.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" class="symbols">
+    <symbol id="eye" viewBox="0 0 76 44">
+      <path d="M4 22Q38 -13 72 22Q38 57 4 22Z" stroke="currentColor" stroke-width="6" fill="none"/>
+      <circle cx="38" cy="22" r="11" fill="var(--mint)"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M2 12h19m-8-8 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.4"/>
+    </symbol>
+  </svg>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="#overview"><svg aria-hidden="true"><use href="#eye"/></svg>OmniEye</a>
+      <nav aria-label="Main">
+        <a href="#overview" aria-current="location">Overview</a>
+        <a href="#features">Features</a>
+        <a href="#workflow">Workflow</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="cta" href="/console.html">Open console <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+  </header>
+  <main>
+    <section id="overview" class="wrap">
+      <img src="/landing/entrance.webp" alt="Employees arriving at a camera-equipped office entrance" fetchpriority="high">
+      <div>
+        <h1>Workplace visibility,<br><em>simplified.</em></h1>
+        <p>Use your existing cameras to recognize enrolled employees and track attendance on your own server.</p>
+        <a class="cta" href="#features">Explore features <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </section>
+    <section id="features" class="wrap">
+      <h2>From camera to timesheet</h2>
+      <div class="cards">
+        <article>
+          <div class="feeds">
+            <img src="/landing/feeds.webp" alt="Four camera views from around an office">
+            <span>Entrance</span><span>Workspace</span><span>Meeting room</span><span>Kitchen</span>
+          </div>
+          <h3>Monitor multiple cameras</h3>
+          <p>Preview RTSP streams from entrances, exits and shared spaces. Check each view before adding a camera.</p>
+        </article>
+        <article>
+          <img src="/landing/face.webp" alt="Illustration of facial landmarks on an enrolled employee">
+          <h3>Recognize enrolled faces</h3>
+          <p>Capture several angles with a webcam. OmniEye compares faces at the door with profiles stored on your server.</p>
+        </article>
+        <article>
+          <div class="chart">
+            <div>Weekly attendance
+              <select aria-label="Sample attendance week">
+                <option>Jan 20 – 24</option><option>Jan 13 – 17</option><option>Jan 6 – 10</option>
+              </select>
+            </div>
+            <div class="bars" aria-live="polite" aria-atomic="true">
+              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span>
+            </div>
+            <small>Sample hours</small>
+          </div>
+          <h3>Review shift reports</h3>
+          <p>Compare hours worked with scheduled shifts. Check late arrivals, early departures and overtime before exporting to Excel.</p>
+        </article>
+      </div>
+    </section>
+    <section id="workflow">
+      <div class="wrap">
+        <div>
+          <h2>How it works</h2>
+          <details name="steps" open>
+            <summary>Connect your cameras</summary>
+            <p>Enter the stream address and camera credentials if required. Preview the feed and assign the camera to an entrance or exit.</p>
+          </details>
+          <details name="steps">
+            <summary>Enroll your team</summary>
+            <p>With each employee’s consent, start webcam enrollment. As they turn their head, OmniEye captures the required angles automatically.</p>
+          </details>
+          <details name="steps">
+            <summary>Track arrivals and departures</summary>
+            <p>Assign day or overnight shifts and set a grace period. OmniEye pairs entry and exit events to calculate time at work.</p>
+          </details>
+          <details name="steps">
+            <summary>Review and export</summary>
+            <p>Filter by person, group or date. Check missing entries, correct records and download an Excel workbook with hours and minutes.</p>
+          </details>
+        </div>
+        <div class="preview">
+          <img src="/landing/laptop.webp" alt="Illustrated laptop with four camera previews">
+          <img hidden src="/landing/match.webp" alt="Facial landmarks from a side angle">
+          <img hidden src="/landing/entrance.webp" alt="Team members arriving for a shift">
+          <table hidden>
+            <caption>Shift report <small>Sample data</small></caption>
+            <thead><tr><th>Day</th><th>In</th><th>Out</th><th>Hours</th></tr></thead>
+            <tbody>
+              <tr><th>Mon</th><td>09:00</td><td>17:00</td><td>8h</td></tr>
+              <tr><th>Tue</th><td>09:15</td><td>16:15</td><td>7h</td></tr>
+              <tr><th>Wed</th><td>08:00</td><td>17:00</td><td>9h</td></tr>
+              <tr><th>Thu</th><td>09:00</td><td>17:00</td><td>8h</td></tr>
+              <tr><th>Fri</th><td>09:00</td><td>15:00</td><td>6h</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <section id="faq" class="wrap">
+      <h2>FAQs</h2>
+      <div>
+        <details><summary>Do I need new cameras?</summary><p>You can use existing IP cameras that provide a compatible RTSP stream. Check the preview in the console to confirm that the image is clear.</p></details>
+        <details><summary>What affects recognition quality?</summary><p>Lighting, camera angle and motion blur can affect matches. Choose a position with a clear view of faces and enroll each person from several angles.</p></details>
+        <details><summary>Where is employee data stored?</summary><p>Face recognition runs on your server. Employee profiles, face data and attendance records stay in your deployment.</p></details>
+        <details><summary>Can I manage overnight shifts?</summary><p>Yes. Set the end time earlier than the start time. OmniEye assigns the shift to the date it started, even when it ends the following morning.</p></details>
+        <details><summary>Who can change attendance records?</summary><p>Attendance managers and administrators can correct entries. Viewers can review events and export reports without editing records.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#overview"><svg aria-hidden="true"><use href="#eye"/></svg>OmniEye</a>
+    <p>Camera monitoring and attendance on your own server.</p>
+    <a href="#features">Features</a><a href="#workflow">Workflow</a><a href="#faq">FAQ</a>
+    <a class="cta" href="/console.html">Open console <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+  </footer>
+</body>
 </html>

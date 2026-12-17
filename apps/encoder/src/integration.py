@@ -7,6 +7,7 @@ import time
 import urllib.error
 import urllib.request
 
+import scene
 import cv2
 import numpy as np
 import psycopg
@@ -58,7 +59,14 @@ def main():
     client = visitor
     api("session", "POST", personal, 204)
     assert api("me")["role"] == "viewer"
+    api("resources", status=403)
+    api("building/layout", status=403)
+    api("building/layout","PUT",{},403)
+    api("building", status=403)
+    api("building", "PUT", {}, 403)
     api("cameras/summary", status=403)
+    api("cameras/engines", "POST", [], 403)
+    api("desks?day=2026-03-21&start=0&end=1440", status=403)
     api("rtsp/check", "POST", {}, 403)
     api("rtsp/discover", "POST", {"ip":"10.1.1.8"}, 403)
     api("cameras/1/1", status=403)
@@ -67,6 +75,8 @@ def main():
     api("archive/1", status=403)
     api("archive/policy", "PUT", 3, 403)
     assert api("alerts")["cameras"] == []
+    assert api("alerts")["scenes"] == []
+    api("dashboard/1/1/scene", "DELETE", status=403)
     api("events")
     for path in ["users", "activity", "cameras", "people/1/1", "shifts"]:
         api(path, status=403)
@@ -150,7 +160,10 @@ def main():
             api("rtsp/check", "POST", private, 422)
             api("cameras", "POST", private, 422)
             api("rtsp/check", "POST", dict(private, username="viewer", password="wrong"), 422)
-            login = dict(private, username="viewer", password="sample-pass")
+            desk_a = dict(id="a"*32, name="A", x=.05, y=.1, width=.25, height=.5)
+            desk_b = dict(desk_a, id="b"*32, name="B", x=.6)
+            login = dict(private, username="viewer", password="sample-pass", desks=[desk_a, desk_b])
+            api("cameras", "POST", dict(login, desks=[desk_a,desk_a]), 400)
             assert api("rtsp/check", "POST", login).startswith(b"\xff\xd8")
             extra = api("cameras", "POST", login)
             assert extra["username"] == "viewer" and "password" not in extra
@@ -162,11 +175,112 @@ def main():
         extra_path = f"cameras/{extra['id']}"
         assert api("cameras/summary")[-1]["image"] == ""
         assert api(extra_path+"/1")["image"] == images[0]
+        assert api(extra_path+"/1")["desks"] == [desk_a, desk_b]
+        eid = extra["id"]
+        resources=api("resources")
+        assert resources["cameras"][-1]["id"]==eid
+        assert resources["server"]["ram"]["total"]>0 and resources["server"]["disk"]["total"]>0
+        layout=api("building/layout")
+        assert layout["version"]==1
+        pin = dict(id=eid, revision=1, version=0, point=dict(level=3, x=.7, y=.1))
+        api("building", "PUT", dict(pin,point=dict(level=5,x=0,y=0)), 400)
+        api("building", "PUT", dict(pin,point=dict(level=0,x=-.5,y=0)), 400)
+        api("building", "PUT", pin, 204)
+        api("building", "PUT", pin, 409)
+        floors=layout["maps"][0]["buildings"][0]["floors"]
+        original=floors[3]["tiles"]
+        floors[3]["tiles"]="f"+"."*335
+        api("building/layout","PUT",layout,422)
+        floors[3]["tiles"]=original
+        floors.append(dict(id=8,name="Roof",yard=False,tiles=original))
+        assert api("building/layout","PUT",layout)==2
+        api("building/layout","PUT",layout,409)
+        assert api("building/layout")["maps"]==layout["maps"]
+        api("building","PUT",dict(pin,version=1,layout_version=1),409)
+        scene.building_sighting(db, eid, 1, [pid, None], [], version=1)
+        mapped = api("building")[-1]
+        assert mapped["names"] == ["test"] and mapped["total"] == 2
+        assert mapped["point"] == pin["point"] and mapped["health"] == "Online"
+        api("building", "PUT", dict(pin,version=1,point=dict(level=0,x=.5,y=.7)), 204)
+        assert api("building")[-1]["seen"] is None
+        scene.building_sighting(db, eid, 1, [pid], [], version=1)
+        assert api("building")[-1]["seen"] is None
+        scene.building_sighting(db, eid, 1, [], [dict(label="person")], version=2)
+        assert api("building")[-1]["total"] == 1
+        db.execute("UPDATE building_presence SET seen=now()-interval '16 seconds' WHERE camera_id=%s", (eid,))
+        assert api("building")[-1]["total"] == 0
+        api("building", "PUT", dict(pin,version=2,point=None), 204)
+        assert api("building")[-1]["point"] is None
+        day = db.execute("SELECT ((now() AT TIME ZONE 'Asia/Tehran')::date-1)::text").fetchone()[0]
+        report = f"desks?day={day}&start=540&end=600"
+        api("desks?day=2025-03-20&start=600&end=600", status=400)
+        def observe_seats():
+            db.execute("SELECT observe_desk_people(%s,1,%s::text[],%s::jsonb)",
+                       (eid, [desk_a["id"]], json.dumps({desk_a["id"]: pid})))
+        observe_seats()
+        assert all(r["status"] is None for r in api(report))
+        db.execute("""UPDATE desk_intervals SET started=started-interval '4 seconds',
+                      observed=observed-interval '4 seconds' WHERE camera_id=%s""", (eid,))
+        observe_seats()
+        assert [r["status"] for r in api(report)] == [True, False]
+        assert api(report)[0]["person"] is None
+        db.execute("""UPDATE desk_visits SET started=started-interval '4 seconds',
+                      observed=observed-interval '4 seconds' WHERE person_id=%s""", (pid,))
+        observe_seats()
+        assert api(report)[0]["person"] == "test"
+        db.execute("SELECT observe_desks(%s,1,ARRAY[]::text[])", (eid,))
+        assert api(report)[0]["status"] is True
+        observe_seats()
+        db.execute("""UPDATE desk_intervals SET started=started-interval '1 minute',
+                      observed=observed-interval '1 minute' WHERE camera_id=%s""", (eid,))
+        assert all(r["status"] is None for r in api(report))
+        observe_seats()
+        assert db.execute("SELECT count(*) FROM desk_intervals WHERE camera_id=%s", (eid,)).fetchone()[0] == 4
+        db.execute("""UPDATE desk_intervals SET
+                      started=(%s::date+time '08:30') AT TIME ZONE 'Asia/Tehran',
+                      observed=(%s::date+time '09:20') AT TIME ZONE 'Asia/Tehran'
+                      WHERE camera_id=%s AND confirmed""", (day, day, eid))
+        db.execute("""UPDATE desk_visits v SET started=i.started, observed=i.observed
+                      FROM desk_intervals i WHERE i.id=v.interval_id AND i.confirmed AND i.camera_id=%s""", (eid,))
+        a, b = api(report)
+        assert a["visits"] is None
+        visits, vacant = api(report+"&history=true")
+        visit, = visits["visits"]
+        assert visit["id"] == pid and visit["end"]-visit["start"] == 1200000
+        assert vacant["vacancies"][0] == [visit["start"], visit["end"]]
+        assert a["occupied"] == b["empty"] == 1200
+        assert a["empty"] == b["occupied"] == 0 and a["elapsed"] == 3600
         assert api(extra_path+"/1","PATCH",False) == 2
         api(extra_path+"/1","PATCH",True,409)
         changed = api(extra_path+"/2")
         assert not changed["enabled"] and changed["image"] == images[0]
-        api(extra_path+"/2","DELETE",status=204)
+        off = dict.fromkeys(camera["engines"], False)
+        assert len(off) == 6 and all(camera["engines"].values())
+        update = dict(id=eid, revision=2, engines=off)
+        api("cameras/engines", "POST", [update, dict(update, id=eid+10000)], 409)
+        assert api(extra_path+"/2")["engines"] == camera["engines"]
+        api("cameras/engines", "POST", [update], 204)
+        changed = api(extra_path+"/3")
+        assert changed["engines"] == off and changed["desks"] == [desk_a, desk_b]
+        assert changed["image"] == images[0] and not changed["enabled"]
+        assert db.execute("SELECT camera_secret FROM cameras WHERE id=%s", (eid,)).fetchone()[0] == secret
+        api(extra_path+"/3","DELETE",status=204)
+        chair = dict(label="chair", score=.92, x=.1, y=.1, width=.12, height=.15)
+        moved = dict(chair, x=.7)
+        cid = camera["id"]
+        scene.sync(db, cid, 1, [chair])
+        scene.sync(db, cid, 1, [moved])
+        assert api("alerts")["scenes"] == []
+        db.execute("""UPDATE scene_state SET state=jsonb_set(state,'{pending,since}','0'::jsonb)
+                      WHERE camera_id=%s""", (cid,))
+        scene.sync(db, cid, 1, [moved])
+        scene.sync(db, cid, 1, [moved])
+        changes = api("alerts")["scenes"]
+        assert len(changes) == 1 and changes[0][3][:2] == ["moved", "chair"]
+        api(f"dashboard/{cid}/1/scene", "DELETE", status=204)
+        assert not db.execute("SELECT 1 FROM scene_state WHERE camera_id=%s", (cid,)).fetchone()
+        scene.sync(db, cid, 1, [chair])
+        assert len(api("alerts")["scenes"]) == 1
         assert api("archive/policy") == 7
         api("archive/policy", "PUT", 0, 400)
         query = dict(start="2000-01-01", end="2099-12-31", camera="test", person="", status="all")
@@ -192,6 +306,33 @@ def main():
         api("archive/policy", "PUT", 1, 204)
         assert api("archive", "POST", query) == []
         api("archive/policy", "PUT", 7, 204)
+
+        # Long visits refresh a camera-local match without archiving another crop.
+        def observe(*faces):
+            return db.execute("SELECT capture_sightings(%s,1,%s,%s::jsonb)",
+                              (camera["id"], base64.b64decode(images[0].split(",")[1]),
+                               json.dumps(faces))).fetchone()[0]
+
+        unknown = dict(face, id=None, name=None, score=None, feature=[1.0] + [0.0]*127)
+        other = dict(unknown, feature=[0.0, 1.0] + [0.0]*126)
+        first = observe(unknown)[0]
+        assert "feature" not in first
+        for _ in range(3):
+            db.execute("UPDATE unknown_tracks SET last_seen=last_seen-interval '40 seconds'")
+            assert observe(dict(unknown, x=.6))[0]["track"] == first["track"]
+        assert len(api("archive", "POST", query)) == 1
+        newcomer = observe(other)[0]
+        assert newcomer["track"] != first["track"]
+        pair = observe(unknown, other)
+        assert [f["track"] for f in pair] == [first["track"], newcomer["track"]]
+        assert len(api("archive", "POST", query)) == 2
+        db.execute("UPDATE unknown_tracks SET last_seen=now()-interval '61 seconds'")
+        assert observe(unknown)[0]["track"] != first["track"]
+        assert len(api("archive", "POST", query)) == 3
+        assert not db.execute("SELECT 1 FROM face_frames WHERE faces::text LIKE '%feature%'").fetchone()
+        for frame in api("archive", "POST", query):
+            api(f"archive/{frame[0]}", "DELETE", status=204)
+        assert not db.execute("SELECT 1 FROM unknown_tracks").fetchone()
         assert api("alerts")["cameras"][0][-1] is True
         for _ in range(2):
             update_health(db, camera["id"], 1, True)
@@ -210,7 +351,7 @@ def main():
         assert all(c["kind"] == "webcam" and c["stream"] == "" for c in webcams)
         wall = api("dashboard")
         assert wall["limit"] == 1
-        assert wall["cameras"] == [[camera["id"], 1, "test", "ورود", public["stream"]]]
+        assert wall["cameras"] == [[camera["id"], 1, "test", "ورود", public["stream"], camera["engines"], False]]
         api(f"dashboard/{camera['id']}/1/recognize", "POST", status=503)
         api(f"dashboard/{webcams[0]['id']}/1/recognize", "POST", status=404)
         probe = {"stream": camera["stream"]}

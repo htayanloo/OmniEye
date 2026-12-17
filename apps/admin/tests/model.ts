@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canPreview, rectangle, validStream } from "../src/model.ts";
+import { canPreview, framePoint, rectangle, validStream } from "../src/model.ts";
 test("reverse drag and tiny selections", () => {
   assert.deepEqual(rectangle({ x: 1, y: 0.75 }, { x: 0, y: 0.25 }), {
     x: 0,
@@ -48,4 +48,15 @@ test("local webcams never use the network preview endpoint", () => {
     zones: [],
   };
   assert.equal(canPreview(local, local), false);
+});
+
+test("live areas follow the displayed frame and clamp captured drags at its edges", () => {
+  for (const [width, height] of [[640, 360], [320, 180], [300, 400]]) {
+    const bounds = { left: 35, top: 70, width, height };
+    const start = framePoint(bounds, 35 + width * 0.75, 70 + height / 4);
+    const end = framePoint(bounds, 12, 100 + height);
+    assert.deepEqual(rectangle(start, end), {
+      x: 0, y: 0.25, width: 0.75, height: 0.75,
+    });
+  }
 });

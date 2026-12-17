@@ -1,3 +1,9 @@
+import { Resources } from "./Resources.tsx";
+import { Building } from "./Building.tsx";
+import { EngineSettings } from "./Engines.tsx";
+import { Desks } from "./Desks.tsx";
+import { createDesk } from "./deskModel.ts";
+import { roleLabel } from "./roleLabel.ts";
 import { DiscoverIP } from "./Discovery.tsx";
 import { privateAddress, dahuaPaths } from "./discovery.ts";
 import { ConnectionCheck, type Connection } from "./ConnectionCheck.tsx";
@@ -15,6 +21,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   canPreview,
+  framePoint,
   rectangle,
   validStream,
   type Point,
@@ -25,7 +32,7 @@ import "./workspace.css";
 import "./inventory.css";
 import "./overview.css";
 import { Accounts, type Identity } from "./Accounts.tsx";
-import { request, connected, persist, snapshot, login } from "./api.ts";
+import { request, connected, persist, login } from "./api.ts";
 
 const key = "omnieye.cameras.v1";
 const empty = (): Camera => ({
@@ -88,6 +95,9 @@ function App() {
   const blocked =
     needsCheck && (!verified || verified.stream !== camera.stream);
   const [message, notify] = useState("");
+  const [deskMode, setDeskMode] = useState(false);
+  const desks = camera.desks ?? [];
+  const areas = deskMode ? desks : camera.zones;
   const [zone, label] = useState("");
   const [drag, move] = useState<[Point, Point] | null>(null);
   const [busy, wait] = useState(connected);
@@ -111,7 +121,7 @@ function App() {
       request("me")
         .then(async (response) => {
           const me: Identity = await response.json();
-          identify(me);
+          identify(me.id === 0 ? { ...me, name: "Primary administrator" } : me);
           if (me.role !== "admin") {
             navigate("events");
             return [];
@@ -129,23 +139,11 @@ function App() {
           lock(true);
         });
   }, []);
-  async function capture() {
-    if (!validStream(camera.stream))
-      return notify("نشانی دوربین را بررسی کنید.");
-    wait(true);
-    notify("در حال دریافت تصویر…");
-    try {
-      await upload(await snapshot(camera.stream));
-    } catch (e) {
-      notify(e instanceof Error ? e.message : "دریافت تصویر ناموفق بود.");
-    } finally {
-      wait(false);
-    }
-  }
   function open(i: number, all = list) {
     profiles([]);
     verify(undefined);
     retest(false);
+    setDeskMode(false);
     select(i);
     set(all[i] ?? empty());
     notify("");
@@ -158,7 +156,7 @@ function App() {
     try {
       await fn();
     } catch (error) {
-      report(error instanceof Error ? error.message : "درخواست انجام نشد.");
+      report(error instanceof Error ? error.message : "Request failed.");
     } finally {
       wait(false);
     }
@@ -172,7 +170,7 @@ function App() {
           : c;
       open(i);
       set(full ?? { ...empty(), stream: address });
-      play(auto);
+      play(auto || !!full?.enabled);
       showEditor(true);
     });
   }
@@ -219,7 +217,7 @@ function App() {
         role: camera.role,
         enabled: camera.enabled,
       });
-      notify("«" + camera.name + "» ذخیره شد. دوربین بعدی را وارد کنید.");
+      notify("“" + camera.name + "” saved. Enter the next camera.");
       requestAnimationFrame(() => {
         if (editor.current) {
           editor.current.scrollTop = 0;
@@ -232,14 +230,14 @@ function App() {
       closeEditor();
       report(
         i < 0
-          ? "دوربین حذف شد."
+          ? "Camera deleted."
           : connected
-            ? "دوربین ذخیره شد."
-            : "در این مرورگر ذخیره شد.",
+            ? "Camera saved."
+            : "Saved in this browser.",
       );
     }
   }
-  async function save(all: Camera[], i: number, again = false) {
+  async function save(all: Camera[], i: number, again = false, live = false) {
     if (connected) {
       wait(true);
       try {
@@ -256,9 +254,19 @@ function App() {
           credentials?.password,
         );
         if (saved) all[i] = { ...saved, image: "" };
+        if (live && saved) {
+          setList(all);
+          select(i);
+          set({ ...saved, image: camera.image });
+          verify(undefined);
+          retest(false);
+          play(true);
+          notify("Camera saved. Draw areas and save again to apply them.");
+          return;
+        }
         afterSave(all, i, again);
       } catch (e) {
-        notify(e instanceof Error ? e.message : "خطای ذخیره");
+        notify(e instanceof Error ? e.message : "Could not save");
       } finally {
         wait(false);
       }
@@ -267,7 +275,7 @@ function App() {
     try {
       localStorage.setItem(key, JSON.stringify(all));
     } catch {
-      notify("فضای مرورگر کافی نیست. تصویر کوچک‌تری انتخاب کنید.");
+      notify("Insufficient browser storage. Choose a smaller image.");
       return;
     }
     afterSave(all, i, again);
@@ -275,39 +283,38 @@ function App() {
   function changeKind(kind: Camera["kind"]) {
     if (camera.kind === kind) return;
     if (
-      (camera.image || camera.zones.length || camera.stream) &&
+      (camera.image || camera.zones.length || desks.length || camera.stream) &&
       !confirm(
-        "با تغییر نوع دوربین، نشانی، تصویر و زون‌های فرم پاک می‌شوند. ادامه می‌دهید؟",
+        "Changing camera type clears the address, image, zones and desks in this form. Continue?",
       )
     )
       return;
     profiles([]);
-    patch({ kind, stream: "", image: "", zones: [] });
+    setDeskMode(false);
+    patch({ kind, stream: "", image: "", zones: [], desks: [] });
     label("");
     move(null);
   }
-  function submit(again = false) {
-    if (blocked) return notify("ابتدا تصویر دوربین را بررسی کنید.");
-    if (!camera.name.trim()) return notify("نام دوربین را وارد کنید.");
+  function submit(again = false, live = false) {
+    if (blocked) return notify("Check the camera image first.");
+    if (desks.some(d => !d.name.trim()) ||
+        new Set(desks.map(d => d.name.trim().toLowerCase())).size !== desks.length)
+      return notify("Give each desk a unique name.");
+    if (!camera.name.trim()) return notify("Enter a camera name.");
     if (camera.kind === "rtsp" && !validStream(camera.stream))
-      return notify("نشانی معتبر RTSP بدون اطلاعات ورود را وارد کنید.");
+      return notify("Enter a valid RTSP address without credentials.");
     if (
       camera.kind === "rtsp" &&
       list.some((c, i) => i !== index && c.stream === camera.stream)
     )
-      return notify("این نشانی قبلاً ثبت شده است.");
+      return notify("This address already exists.");
     const next = list.slice(),
       i = index < 0 ? list.length : index;
     next[i] = camera;
-    save(next, i, again);
+    save(next, i, again, live);
   }
   function position(e: React.PointerEvent<SVGSVGElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const clamp = (n: number) => Math.min(1, Math.max(0, n));
-    return {
-      x: clamp((e.clientX - r.left) / r.width),
-      y: clamp((e.clientY - r.top) / r.height),
-    };
+    return framePoint(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY);
   }
   async function upload(file: Blob) {
     const current = camera;
@@ -344,16 +351,82 @@ function App() {
       set((c) => (c === current ? { ...c, image } : c));
       notify("");
     } catch {
-      notify("تصویر قابل خواندن نیست.");
+      notify("Cannot read image.");
     }
   }
-  if (loading) return <p className="login">در حال بررسی نشست…</p>;
+  if (loading) return <p className="login">Checking session…</p>;
   if (locked) return <Login />;
   const preview = drag && rectangle(...drag);
+  const overlay = (
+    <>
+      <svg
+        viewBox="0 0 1 1"
+        preserveAspectRatio="none"
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const start = position(e);
+          move([start, start]);
+        }}
+        onPointerMove={(e) => {
+          if (drag && e.isPrimary)
+            move([drag[0], position(e)]);
+        }}
+        onLostPointerCapture={() => move(null)}
+        onPointerCancel={() => move(null)}
+        onPointerUp={(e) => {
+          if (!drag || !e.isPrimary) return;
+          const box = rectangle(drag[0], position(e));
+          move(null);
+          if (box) {
+            if (areas.length >= 128) return notify("Maximum 128 areas per type.");
+            if (deskMode) {
+              patch({ desks: [...desks, createDesk(box, zone, desks)] });
+            } else {
+              patch({ zones: [...camera.zones, {
+                ...box, name: zone.trim() || "Zone " + (camera.zones.length + 1),
+              }] });
+            }
+            label("");
+          }
+        }}
+      >
+        {[...areas, preview].map(
+          (z, i) =>
+            z && (
+              <rect
+                key={i}
+                x={z.x}
+                y={z.y}
+                width={z.width}
+                height={z.height}
+              />
+            ),
+        )}
+      </svg>
+      {areas.map((z, i) => (
+        <span
+          key={i}
+          style={{
+            left: z.x * 100 + "%",
+            top: z.y * 100 + "%",
+          }}
+        >
+          {deskMode ? z.name : i + 1}
+        </span>
+      ))}
+    </>
+  );
   const content = (
     <>
       {page === "users" && user.role === "admin" ? (
         <Accounts current={user.id} />
+      ) : page === "resources" && user.role === "admin" ? (
+        <Resources manage={() => navigate("cameras")} />
+      ) : page === "building" && user.role === "admin" ? (
+        <Building manage={() => navigate("cameras")} />
+      ) : page === "desks" && user.role === "admin" ? (
+        <Desks manage={() => navigate("cameras")} />
       ) : page === "archive" && user.role === "admin" ? (
         <Archive
           enroll={(image) => {
@@ -418,10 +491,10 @@ function App() {
                   <section>
                     <h2 id="camera-title">
                       <Icon name="camera" />
-                      {index < 0 ? "افزودن دوربین" : list[index].name}
+                      {index < 0 ? "Add camera" : list[index].name}
                       <button
                         className="ghost"
-                        aria-label="بستن"
+                        aria-label="Close"
                         onClick={closeEditor}
                       >
                         <Icon name="close" />
@@ -430,19 +503,19 @@ function App() {
                     <div
                       className="source-picker"
                       role="group"
-                      aria-label="نوع دوربین"
+                      aria-label="Camera type"
                     >
                       <button
                         aria-pressed={camera.kind === "rtsp"}
                         onClick={() => changeKind("rtsp")}
                       >
-                        <Icon name="camera" /> تحت شبکه
+                        <Icon name="camera" /> Network
                       </button>
                       <button
                         aria-pressed={camera.kind === "webcam"}
                         onClick={() => changeKind("webcam")}
                       >
-                        <Icon name="monitor" /> وب‌کم این دستگاه
+                        <Icon name="monitor" /> This device’s webcam
                       </button>
                     </div>
                     <div
@@ -451,34 +524,34 @@ function App() {
                       }
                     >
                       <label>
-                        نام دوربین
+                        Camera name
                         <input
                           value={camera.name}
-                          placeholder="درب اصلی"
+                          placeholder="Main entrance"
                           onChange={(e) => patch({ name: e.target.value })}
                         />
                       </label>
                       <label>
-                        نقش
+                        Role
                         <select
                           value={camera.role}
                           onChange={(e) => patch({ role: e.target.value })}
                         >
                           {["ورود", "خروج", "حضور"].map((x) => (
-                            <option key={x}>{x}</option>
+                            <option key={x} value={x}>{roleLabel(x)}</option>
                           ))}
                         </select>
                       </label>
                       {camera.kind === "rtsp" && (
                         <label>
                           {connected
-                            ? "IP دوربین یا نشانی RTSP"
-                            : "نشانی RTSP یا RTSPS"}
+                            ? "Camera IP or RTSP address"
+                            : "RTSP or RTSPS address"}
                           <input
                             dir="ltr"
                             placeholder={
                               connected
-                                ? "192.168.1.20 یا rtsp://host/live"
+                                ? "192.168.1.20 or rtsp://host/live"
                                 : "rtsp://host:554/live"
                             }
                             value={camera.stream}
@@ -508,20 +581,20 @@ function App() {
                             retest(true);
                           }}
                         >
-                          استفاده از مسیر داهوا · کانال ۱
+                          Use Dahua path · Channel 1
                         </button>
                       )}
                     {camera.kind === "rtsp" &&
                       paths.length === 1 &&
                       paths[0].endsWith(":554/") && (
                         <small>
-                          مسیر پیش‌فرض RTSP در حال بررسی است. اگر تصویر دریافت
-                          نشد، نشانی پخش را در کادر بالا کامل کنید.
+                          Checking the default RTSP path. If no image
+                          appears, complete the stream address above.
                         </small>
                       )}
                     {camera.kind === "rtsp" && paths.length > 1 && (
                       <label>
-                        مسیرهای پیشنهادی دوربین
+                        Suggested camera paths
                         <select
                           dir="ltr"
                           value={camera.stream}
@@ -561,8 +634,8 @@ function App() {
                         <div className="connection-check">
                           {list[index]?.username && (
                             <span>
-                              نام کاربری ذخیره‌شده{" "}
-                              <bdi>{list[index].username}</bdi> · رمز محفوظ است.
+                              Saved username{" "}
+                              <bdi>{list[index].username}</bdi> · Password retained.
                             </span>
                           )}
                           <button
@@ -572,7 +645,7 @@ function App() {
                               retest(true);
                             }}
                           >
-                            بررسی دوباره و تغییر اطلاعات ورود
+                            Retest and change credentials
                           </button>
                         </div>
                       )
@@ -582,55 +655,47 @@ function App() {
                         <input
                           type="checkbox"
                           role="switch"
-                          aria-label="فعال بودن دوربین"
+                          aria-label="Camera enabled"
                           checked={camera.enabled}
                           onChange={(e) => patch({ enabled: e.target.checked })}
                         />
-                        {camera.enabled ? "فعال" : "غیرفعال"}
+                        {camera.enabled ? "Active" : "Inactive"}
                       </label>
                       {index >= 0 && camera.enabled !== list[index].enabled ? (
                         <span>
-                          برای اعمال تغییر وضعیت، دوربین را ذخیره کنید.
+                          Save the camera to apply status changes.
                         </span>
                       ) : camera.kind === "webcam" ? (
                         <span>
                           {camera.enabled
-                            ? "آزمایش در مرورگر · بدون پایش سرور"
-                            : "وب‌کم غیرفعال است."}
+                            ? "Test in browser · No server monitoring"
+                            : "Webcam disabled."}
                         </span>
                       ) : connected && !camera.enabled ? (
-                        <span>دریافت تصویر و پایش خاموش است.</span>
+                        <span>Image capture and monitoring disabled.</span>
                       ) : null}
                     </div>
-                    {camera.kind === "webcam" && camera.enabled && (
-                      <Webcam
-                        key={index}
-                        useFrame={(image) => patch({ image })}
-                      />
+                    {connected && camera.kind === "rtsp" && (
+                      <EngineSettings value={camera.engines} change={engines => patch({ engines })} />
                     )}
-                    {connected &&
-                      !needsCheck &&
-                      canPreview(camera, list[index]) && (
-                        <Preview
-                          autoPlay={playing}
-                          key={index + ":" + camera.stream}
-                          stream={camera.stream}
-                          capture={capture}
-                          useFrame={upload}
-                        />
-                      )}
-                    <h3 className="zones">
-                      <Icon name="zone" />
-                      محدوده‌های تصویر{" "}
-                      <em>{camera.zones.length.toLocaleString("fa-IR")}</em>
-                    </h3>
-                    {camera.image && (
-                      <p>
-                        برای رسم هر زون روی تصویر بکشید. تصویر همراه تنظیمات
-                        ذخیره می‌شود.
-                      </p>
+                    {camera.kind === "rtsp" && connected ? (
+                      <div className="source-picker area-picker" role="group" aria-label="Area type">
+                        {[false, true].map(mode => (
+                          <button key={String(mode)} aria-pressed={deskMode === mode}
+                            onClick={() => { play(true); setDeskMode(mode); label(""); move(null); }}>
+                            {mode ? "Desk areas" : "Attendance zones"} ({mode ? desks.length : camera.zones.length})
+                          </button>
+                        ))}
+                      </div>
+                    ) : <h3 className="zones">Attendance zones ({camera.zones.length})</h3>}
+                    {deskMode && camera.engines?.desks === false && (
+                      <p role="status">Desk occupancy is off. You can edit areas now and enable monitoring under Camera engines.</p>
                     )}
+                    <p>{deskMode
+                      ? "Drag a box around the upper body of each seated person. Keep walkways outside the boxes."
+                      : "Drag on the camera image to draw an attendance zone."} Save the camera to apply changes.</p>
                     <div className="row">
+                      {!connected && (
                       <label
                         className={camera.image ? "file" : "file upload"}
                         onDragOver={(e) => e.preventDefault()}
@@ -642,13 +707,13 @@ function App() {
                       >
                         <Icon name="upload" />
                         {camera.image ? (
-                          "تغییر تصویر"
+                          "Change image"
                         ) : (
                           <>
                             <strong>
-                              تصویر مرجع را اینجا بکشید یا انتخاب کنید
+                              Drop a reference image here or select one
                             </strong>
-                            <span>برای رسم زون‌ها · JPG، PNG یا WebP</span>
+                            <span>to draw zones · JPG, PNG or WebP</span>
                           </>
                         )}
                         <input
@@ -662,78 +727,47 @@ function App() {
                           }}
                         />
                       </label>
-                      {camera.image && (
+                      )}
                         <input
-                          aria-label="نام زون بعدی"
-                          placeholder="نام زون بعدی"
+                          aria-label={deskMode ? "Next desk name" : "Next zone name"}
+                          placeholder={deskMode ? "Next desk name" : "Next zone name"}
+                          maxLength={64}
                           value={zone}
                           onChange={(e) => label(e.target.value)}
                         />
-                      )}
                     </div>
-                    {camera.image && (
+                    {camera.kind === "webcam" && camera.enabled && (
+                      <Webcam key={index} overlay={overlay} />
+                    )}
+                    {connected && camera.kind === "rtsp" && (
+                      !camera.enabled ? <p>Enable the camera to view live video.</p>
+                      : blocked ? <p>Verify the camera connection to enable live drawing.</p>
+                      : needsCheck || !canPreview(camera, list[index]) ? (
+                        <button disabled={busy} onClick={() => submit(false, true)}>
+                          Save camera and open live editor
+                        </button>
+                      ) : (
+                        <Preview key={index + ":" + camera.stream} stream={camera.stream}
+                          editor={{ running: playing, run: play, deskMode, overlay }} />
+                      )
+                    )}
+                    {!connected && camera.image && (
                       <div className="frame">
-                        <img src={camera.image} alt="تصویر مرجع" />
-                        <svg
-                          viewBox="0 0 1 1"
-                          preserveAspectRatio="none"
-                          onPointerDown={(e) => {
-                            if (!e.isPrimary || e.button !== 0) return;
-                            e.currentTarget.setPointerCapture(e.pointerId);
-                            move([position(e), position(e)]);
-                          }}
-                          onPointerMove={(e) => {
-                            if (drag && e.isPrimary)
-                              move([drag[0], position(e)]);
-                          }}
-                          onPointerCancel={() => move(null)}
-                          onPointerUp={(e) => {
-                            if (!drag || !e.isPrimary) return;
-                            const box = rectangle(drag[0], position(e));
-                            move(null);
-                            if (box) {
-                              patch({
-                                zones: [
-                                  ...camera.zones,
-                                  {
-                                    ...box,
-                                    name:
-                                      zone.trim() ||
-                                      "زون " + (camera.zones.length + 1),
-                                  },
-                                ],
-                              });
-                              label("");
-                            }
-                          }}
-                        >
-                          {[...camera.zones, preview].map(
-                            (z, i) =>
-                              z && (
-                                <rect
-                                  key={i}
-                                  x={z.x}
-                                  y={z.y}
-                                  width={z.width}
-                                  height={z.height}
-                                />
-                              ),
-                          )}
-                        </svg>
-                        {camera.zones.map((z, i) => (
-                          <span
-                            key={i}
-                            style={{
-                              left: z.x * 100 + "%",
-                              top: z.y * 100 + "%",
-                            }}
-                          >
-                            {i + 1}
-                          </span>
-                        ))}
+                        <img src={camera.image} alt="Reference image" />
+                        {overlay}
                       </div>
                     )}
-                    {camera.zones.map((z, i) => (
+                    {deskMode ? desks.map((desk, i) => (
+                      <div className="row" key={desk.id}>
+                        <input aria-label={"Desk " + (i + 1) + " name"} maxLength={64}
+                          value={desk.name} onChange={e => patch({ desks: desks.map(d =>
+                            d.id === desk.id ? { ...d, name: e.target.value } : d) })} />
+                        <button className="ghost" onClick={() => {
+                          if (confirm("Remove this desk from monitoring and reports when saved?"))
+                            patch({ desks: desks.filter(d => d.id !== desk.id) });
+                        }}>Remove desk</button>
+                      </div>
+                    )) : camera.zones.map((z, i) => (
                       <div className="row" key={i}>
                         {i + 1} · {z.name}
                         <button
@@ -744,14 +778,14 @@ function App() {
                             })
                           }
                         >
-                          حذف زون
+                          Delete zone
                         </button>
                       </div>
                     ))}
                     <footer>
                       <button disabled={blocked} onClick={() => submit()}>
                         <Icon name="check" />
-                        ذخیره دوربین
+                        Save camera
                       </button>
                       {index < 0 && (
                         <button
@@ -760,21 +794,21 @@ function App() {
                           onClick={() => submit(true)}
                         >
                           <Icon name="plus" />
-                          ذخیره و افزودن بعدی
+                          Save and add another
                         </button>
                       )}
                       {index >= 0 && (
                         <button
                           className="ghost"
                           onClick={() => {
-                            if (confirm("دوربین و زون‌های آن حذف شوند؟"))
+                            if (confirm("Delete the camera and its zones?"))
                               save(
                                 list.filter((_, i) => i !== index),
                                 -1,
                               );
                           }}
                         >
-                          حذف دوربین
+                          Delete camera
                         </button>
                       )}
                       <span role="status">{message}</span>
@@ -796,8 +830,8 @@ function App() {
     <div className="local-editor">
       <header>
         <Brand />
-        <h1>مدیریت دوربین‌ها</h1>
-        <small>نسخه محلی</small>
+        <h1>Manage cameras</h1>
+        <small>Local edition</small>
       </header>
       {content}
     </div>
@@ -826,14 +860,14 @@ function Login() {
             <circle r="34" fill="currentColor" />
             <circle cx="12" cy="-12" r="8" fill="#fff" />
           </svg>
-          <strong>سامانه مدیریت تردد</strong>
+          <strong>Attendance management</strong>
         </div>
         <div className="login-body">
           <h2>
             <Icon name="lock" />
-            ورود به پنل
+            Sign in
           </h2>
-          <p>کلید شخصی یا کلید مدیر اصلی را وارد کنید.</p>
+          <p>Enter your personal access key or the primary administrator key.</p>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -846,13 +880,13 @@ function Login() {
                 await login(key);
                 window.location.reload();
               } catch (e) {
-                setError(e instanceof Error ? e.message : "خطای ورود");
+                setError(e instanceof Error ? e.message : "Sign-in failed");
                 setBusy(false);
               }
             }}
           >
             <label>
-              کلید ورود
+              Access key
               <input
                 name="key"
                 dir="ltr"
@@ -863,13 +897,13 @@ function Login() {
               />
             </label>
             <button disabled={busy}>
-              {busy ? "در حال ورود…" : "ورود به پنل"}
+              {busy ? "Signing in…" : "Sign in"}
             </button>
             <div role="alert">{error}</div>
           </form>
           <details>
-            <summary>کلید مدیر را از کجا بگیرم؟</summary>
-            <p>این فرمان را روی سرور اجرا کنید.</p>
+            <summary>Where can I get the administrator key?</summary>
+            <p>Run this command on the server.</p>
             <code dir="ltr">./omni admin-key</code>
           </details>
         </div>

@@ -1,8 +1,10 @@
 const paths = {
+  network: "M8 3h8v6H8zM2 16h7v5H2zm13 0h7v5h-7zM12 9v4m-7 3v-3h14v3",
+  building: "M3 21h18M5 21V5l10-3v19M15 9h5v12M9 8h2M9 12h2M9 16h2", 
   search: "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 6 6",
   list: "M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13",
   edit: "M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4",
-  fold: "M9 5l7 7-7 7",
+  fold: "M15 5l-7 7 7 7",
 
   monitor: "M4 3h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V5q0-2 2-2ZM12 17v4m-5 0h10",
   scan: "M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0M7 18q5-7 10 0",

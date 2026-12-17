@@ -28,6 +28,36 @@ def single_face(faces):
     return faces[0]
 
 
+def head_pose(face):
+    # Project onto the eye line and its perpendicular to compensate for roll.
+    # Directions refer to the subject in the original, unmirrored frame.
+    x1, y1, x2, y2, nx, ny, lx, ly, rx, ry = map(float, face[4:14])
+    dx, dy = x2 - x1, y2 - y1
+    span = dx * dx + dy * dy
+    if span < 12 ** 2:
+        return "unknown", None
+    ex, ey = (x1 + x2) / 2, (y1 + y2) / 2
+    vertical = ((ly + ry) / 2 - ey) * dx - ((lx + rx) / 2 - ex) * dy
+    if vertical < .35 * span:
+        return "unknown", None
+    yaw = ((nx - ex) * dx + (ny - ey) * dy) / span
+    pitch = ((ny - ey) * dx - (nx - ex) * dy) / vertical
+    if abs(yaw) > .17:
+        return ("left" if yaw > 0 else "right"), None
+    if pitch < .44:
+        return "up", pitch
+    if pitch > .68:
+        return "down", pitch
+    return "front", pitch
+
+
+def side_view(encoder, image, face):
+    # Only pay for a second embedding on a missed, angled face.
+    if len(face) >= 14 and head_pose(face)[0] in ("left", "right"):
+        return lambda: encoder.feature(image, face, mirrored=True)
+    return None
+
+
 class Encoder:
     def __init__(self):
         import cv2
@@ -39,12 +69,39 @@ class Encoder:
         cv2.ocl.setUseOpenCL(False)
         self.detector = cv2.FaceDetectorYN.create("yunet.onnx", "", (320, 320), 0.9)
         self.recognizer = cv2.FaceRecognizerSF.create("sface.onnx", "")
+        self.compiled = None
+        backend = os.getenv("SFACE_BACKEND", "opencv")
+        if backend == "openvino":
+            import numpy as np
+            import openvino as ov
+            model = ov.Core().compile_model("sface.onnx", "CPU", {
+                "INFERENCE_NUM_THREADS": threads,
+                "INFERENCE_PRECISION_HINT": "f32",
+                "NUM_STREAMS": 1,
+            })
+            # Check preprocessing and model compatibility before mixing vectors
+            # from either runtime with the existing enrollment gallery.
+            probe = np.random.default_rng(42).integers(0, 256, (112, 112, 3), dtype=np.uint8)
+            reference = normalized(self.recognizer.feature(probe).ravel())
+            if np.dot(reference, self.infer(model, probe)) < .999:
+                raise RuntimeError("OpenVINO SFace compatibility check failed")
+            self.compiled = model
+        elif backend != "opencv":
+            raise ValueError("SFACE_BACKEND must be opencv or openvino")
 
-    def feature(self, image, face):
+    def infer(self, model, aligned):
+        blob = self.cv.dnn.blobFromImage(aligned, swapRB=True)
+        return normalized(model([blob])[0].ravel())
+
+    def feature(self, image, face, *, mirrored=False):
         aligned = self.recognizer.alignCrop(image, face)
+        if mirrored:
+            aligned = self.cv.flip(aligned, 1)
+        if self.compiled is not None:
+            return self.infer(self.compiled, aligned)
         return normalized(self.recognizer.feature(aligned).ravel())
 
-    def detect(self, jpeg):
+    def decode(self, jpeg):
         import numpy as np
         image = self.cv.imdecode(np.frombuffer(jpeg, np.uint8), self.cv.IMREAD_COLOR)
         if image is None:
@@ -52,12 +109,20 @@ class Encoder:
         h, w = image.shape[:2]
         if min(h, w) < 32 or w*h > 16777216:
             raise Rejected("invalid_size")
+        return image
+
+    def detect(self, jpeg, *, live=False):
+        image = self.decode(jpeg)
+        h, w = image.shape[:2]
         # Bound inference cost while retaining the original pixels for crops.
         scale = min(1, 1280 / max(w, h))
         dw, dh = round(w * scale), round(h * scale)
         if min(dw, dh) < 32:
             raise Rejected("invalid_size")
         sample = image if scale == 1 else self.cv.resize(image, (dw, dh), interpolation=self.cv.INTER_AREA)
+        # Live detections still have to pass the independent identity checks.
+        # Keep enrollment and pose guidance on the original detector threshold.
+        self.detector.setScoreThreshold(0.80 if live else 0.90)
         self.detector.setInputSize((dw, dh))
         _, faces = self.detector.detect(sample)
         if faces is not None and scale < 1:

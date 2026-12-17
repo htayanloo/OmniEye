@@ -26,10 +26,10 @@ function worksheet(sheet: Sheet, reference: (value: string) => number) {
   const cols = sheet.headers
     .map(
       (h, i) =>
-        `<col min="${i + 1}" max="${i + 1}" width="${h === "وضعیت" ? 48 : 20}" customWidth="1"/>`,
+        `<col min="${i + 1}" max="${i + 1}" width="${h === "Status" ? 48 : 20}" customWidth="1"/>`,
     )
     .join("");
-  return `<worksheet xmlns="${ns}"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${rows.join("")}</sheetData><autoFilter ref="A1:${String.fromCharCode(64 + sheet.headers.length)}${rows.length}"/></worksheet>`;
+  return `<worksheet xmlns="${ns}"><sheetViews><sheetView rightToLeft="0" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${rows.join("")}</sheetData><autoFilter ref="A1:${String.fromCharCode(64 + sheet.headers.length)}${rows.length}"/></worksheet>`;
 }
 
 // Stored ZIP entries keep generation offline, using the browser's built-in binary APIs.

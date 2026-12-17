@@ -13,17 +13,17 @@ import { labels } from "./pose.ts";
 import type { Pose } from "./pose.ts";
 type WebcamProps =
   | {
-      useFrame: (image: string) => void;
+      overlay: React.ReactNode;
       onPlayer?: never;
       pose?: never;
     }
   | {
-      useFrame?: never;
+      overlay?: never;
       onPlayer: (v: HTMLVideoElement | null) => void;
       pose?: Pose;
     };
 
-export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
+export function Webcam({ overlay, onPlayer, pose }: WebcamProps) {
   const video = useRef<HTMLVideoElement>(null);
   const control = useRef<AbortController | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -97,7 +97,7 @@ export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
         "ended",
         () => {
           stop();
-          notify("ارتباط با وب‌کم قطع شد.");
+          notify("Webcam disconnected.");
         },
         { signal },
       );
@@ -131,20 +131,12 @@ export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
     canvas.width = Math.round(player.videoWidth * scale);
     canvas.height = Math.round(player.videoHeight * scale);
     const context = canvas.getContext("2d");
-    if (!context) return notify("ثبت فریم ممکن نشد.");
+    if (!context) return notify("Could not capture frame.");
     context.drawImage(player, 0, 0, canvas.width, canvas.height);
     const image = canvas.toDataURL("image/jpeg", 0.8);
     if (!image.startsWith("data:image/jpeg;base64,"))
-      return notify("ثبت فریم ممکن نشد.");
+      return notify("Could not capture frame.");
     return image;
-  }
-
-  function capture() {
-    if (!useFrame) return;
-    const image = grab();
-    if (!image) return;
-    stop();
-    useFrame(image);
   }
 
   async function startAnalysis() {
@@ -163,7 +155,7 @@ export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
     } catch (error) {
       if (pending.current !== controller) return;
       stopAnalysis();
-      notify(error instanceof Error ? error.message : "تشخیص متوقف شد.");
+      notify(error instanceof Error ? error.message : "Recognition stopped.");
     }
   }
 
@@ -180,7 +172,7 @@ export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
       if (!controller.signal.aborted) setResult({ image, result: data });
     } catch (error) {
       if (!controller.signal.aborted)
-        notify(error instanceof Error ? error.message : "آزمایش انجام نشد.");
+        notify(error instanceof Error ? error.message : "Test failed.");
     } finally {
       if (pending.current === controller) {
         pending.current = null;
@@ -192,42 +184,36 @@ export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
   if (!window.isSecureContext)
     return (
       <p role="alert">
-        برای دسترسی به وب‌کم، پنل را با HTTPS باز کنید. اگر روی دستگاه سرور
-        هستید از localhost استفاده کنید.
+        To access the webcam, open this panel over HTTPS in your browser. On the server
+        itself, use localhost instead.
       </p>
     );
   if (!navigator.mediaDevices?.getUserMedia)
-    return <p role="alert">این مرورگر به وب‌کم دسترسی ندارد.</p>;
+    return <p role="alert">This browser cannot access the webcam.</p>;
   return (
     <div className="preview webcam">
-      {!onPlayer && (
-        <p>
-          پیش‌نمایش در مرورگر اجرا می‌شود. فریم انتخابی برای زون همراه تنظیمات
-          دوربین ذخیره می‌شود.
-        </p>
-      )}
       {connected && !onPlayer && (
         <p>
-          «آزمایش تشخیص» یک فریم و «تشخیص پیوسته» تا دو فریم در ثانیه به سرور
-          می‌فرستد. این تصاویر ذخیره نمی‌شوند و رویداد تردد ثبت نمی‌شود.
+          “Test recognition” sends one frame and “Continuous recognition” sends up to two frames per second to
+          the server. These images are not stored and no attendance event is recorded.
         </p>
       )}
       <div className="row">
         {testing ? (
-          <button onClick={stop}>لغو آزمایش</button>
+          <button onClick={stop}>Cancel test</button>
         ) : state === "idle" ? (
           <button onClick={() => start(selected)}>
             <Icon name="play" />
-            روشن کردن وب‌کم
+            Start webcam
           </button>
         ) : (
           <button onClick={stop}>
-            {state === "starting" ? "لغو" : "توقف وب‌کم"}
+            {state === "starting" ? "Cancel" : "Stop webcam"}
           </button>
         )}
         {!testing && devices.length > 1 && (
           <select
-            aria-label="انتخاب وب‌کم"
+            aria-label="Select webcam"
             value={selected}
             disabled={state === "starting"}
             onChange={(e) => {
@@ -235,23 +221,18 @@ export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
               if (state === "live") void start(e.target.value);
             }}
           >
-            <option value="">دوربین پیش‌فرض</option>
+            <option value="">Default camera</option>
             {devices.map((d, i) => (
               <option key={d.deviceId} value={d.deviceId}>
-                {d.label || "دوربین " + (i + 1)}
+                {d.label || "Camera " + (i + 1)}
               </option>
             ))}
           </select>
         )}
-        {useFrame && !continuous && state === "live" && (
-          <button className="ghost" onClick={capture}>
-            انتخاب فریم برای زون
-          </button>
-        )}
         {connected && !onPlayer && !continuous && state === "live" && (
           <button onClick={inspect}>
             <Icon name="zone" />
-            آزمایش تشخیص
+            Test recognition
           </button>
         )}
         {connected &&
@@ -259,23 +240,23 @@ export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
           state === "live" &&
           (continuous ? (
             <button className="stop-analysis" onClick={stopAnalysis}>
-              توقف تشخیص
+              Stop recognition
             </button>
           ) : (
             <button onClick={startAnalysis}>
               <Icon name="play" />
-              تشخیص پیوسته
+              Continuous recognition
             </button>
           ))}
         <span role="status">
           {continuous
             ? result
-              ? "تشخیص پیوسته فعال است"
-              : "در حال بررسی اولین فریم…"
+              ? "Continuous recognition active"
+              : "Checking first frame…"
             : testing
-              ? "در حال بررسی فریم…"
+              ? "Checking frame…"
               : state === "starting"
-                ? "در انتظار دسترسی به وب‌کم…"
+                ? "Waiting for webcam access…"
                 : message}
         </span>
       </div>
@@ -284,14 +265,17 @@ export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
           hidden={state === "idle"}
           className={onPlayer ? "portrait-live" : undefined}
         >
-          {continuous && <h3>تصویر زنده</h3>}
+          {continuous && <h3>Live image</h3>}
+          <div className={overlay ? "frame" : undefined}>
           <video
             ref={video}
             hidden={state === "idle"}
             muted
             playsInline
-            aria-label="پیش‌نمایش وب‌کم"
+            aria-label="Webcam preview"
           />
+          {state === "live" && overlay}
+          </div>
           {pose?.width && pose.height && (
             <span
               className="portrait-frame"
@@ -307,9 +291,9 @@ export function Webcam({ useFrame, onPlayer, pose }: WebcamProps) {
           {onPlayer && state === "live" && (
             <b className="pose-caption">
               {!pose
-                ? "در حال تشخیص جهت…"
+                ? "Detecting angle…"
                 : pose.direction === "unavailable"
-                  ? "راهنمای جهت در دسترس نیست"
+                  ? "Pose guidance unavailable"
                   : labels[pose.direction]}
             </b>
           )}

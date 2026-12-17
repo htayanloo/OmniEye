@@ -1,16 +1,16 @@
 export const directions = {
-  front: "روبه‌رو",
-  right: "راست",
-  left: "چپ",
-  up: "بالا",
-  down: "پایین",
+  front: "Front",
+  right: "Right",
+  left: "Left",
+  up: "Up",
+  down: "Down",
 };
 export const labels = {
   ...directions,
-  none: "چهره پیدا نشد",
-  multiple: "چند چهره در تصویر",
-  unknown: "جهت نامشخص",
-  unavailable: "بررسی نشد",
+  none: "Face not found",
+  multiple: "Multiple faces in frame",
+  unknown: "Unknown angle",
+  unavailable: "Not checked",
 };
 export type Direction = keyof typeof labels;
 

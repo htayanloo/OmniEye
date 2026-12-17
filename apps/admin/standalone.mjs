@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-const html = readFileSync("dist/index.html", "utf8");
+const html = readFileSync("dist/console.html", "utf8");
 const asset = (ext) => {
   const path = html.match(new RegExp("/assets/[\\w-]+\\." + ext))[0];
   return readFileSync("dist" + path, "utf8");

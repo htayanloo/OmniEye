@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, request } from "./api.ts";
-import { today, persianDate } from "./report.ts";
+import { today, formatDate } from "./report.ts";
 import { clock, minutes, weekdays } from "./shifts.ts";
 
 type Plan = [
@@ -50,7 +50,7 @@ export function Shifts() {
   }
   useEffect(() => {
     refresh()
-      .catch(() => notify("فهرست شیفت‌ها دریافت نشد."))
+      .catch(() => notify("Could not load shifts."))
       .finally(() => wait(false));
   }, []);
   function open(plan?: Plan) {
@@ -85,14 +85,14 @@ export function Shifts() {
         draft.grace >= (end_min - start_min + 1440) % 1440)
     )
       return notify(
-        "نام، تاریخ، ساعات، مهلت ورود، روزها و اعضای شیفت را بررسی کنید.",
+        "Check the shift name, dates, hours, grace period, weekdays and members.",
       );
     if (
       edit &&
       !confirm(
         remove
-          ? "برنامه و گزارش شیفت آن حذف شود؟ رویدادهای اصلی باقی می‌مانند."
-          : "ویرایش، گزارش این برنامه را برای روزهای گذشته هم تغییر می‌دهد. ذخیره شود؟",
+          ? "Delete this schedule and its shift reports? Original events will be preserved."
+          : "Editing also updates past reports for this schedule. Save changes?",
       )
     )
       return;
@@ -117,16 +117,16 @@ export function Shifts() {
       );
       open();
       await refresh();
-      notify(remove ? "شیفت حذف شد." : "برنامه ذخیره شد.");
+      notify(remove ? "Shift deleted." : "Schedule saved.");
     } catch (e) {
       notify(
         e instanceof ApiError && e.status === 400
-          ? "تاریخ، روزهای کاری و ساعات انتخابی هم‌خوانی ندارند."
+          ? "Selected dates, weekdays and times do not match."
           : e instanceof ApiError && e.status === 413
-            ? "بازه را به حداکثر ۳۶۶ روز کاهش دهید یا تعداد اعضا را کمتر کنید."
+            ? "Limit the range to 366 days or reduce the number of members."
             : e instanceof Error
               ? e.message
-              : "خطا در ذخیره",
+              : "Could not save",
       );
     } finally {
       wait(false);
@@ -135,9 +135,9 @@ export function Shifts() {
   return (
     <fieldset disabled={busy} className="shifts">
       <div className="row">
-        <h2>{edit ? "ویرایش شیفت" : "شیفت جدید"}</h2>
+        <h2>{edit ? "Edit shift" : "New shift"}</h2>
         <button className="ghost" onClick={() => open()}>
-          برنامه جدید
+          New schedule
         </button>
       </div>
       <form
@@ -148,7 +148,7 @@ export function Shifts() {
       >
         <div className="shift-fields">
           <label>
-            نام شیفت
+            Shift name
             <input
               required
               maxLength={80}
@@ -157,27 +157,27 @@ export function Shifts() {
             />
           </label>
           <label>
-            از تاریخ
+            Start date
             <input
               type="date"
               required
               value={draft.start}
               onChange={(e) => set({ ...draft, start: e.target.value })}
             />
-            <bdi>{persianDate(draft.start)}</bdi>
+            <bdi>{formatDate(draft.start)}</bdi>
           </label>
           <label>
-            تا تاریخ
+            End date
             <input
               type="date"
               required
               value={draft.end}
               onChange={(e) => set({ ...draft, end: e.target.value })}
             />
-            <bdi>{persianDate(draft.end)}</bdi>
+            <bdi>{formatDate(draft.end)}</bdi>
           </label>
           <label>
-            شروع
+            Start
             <input
               type="time"
               required
@@ -186,7 +186,7 @@ export function Shifts() {
             />
           </label>
           <label>
-            پایان {draft.to < draft.from ? "روز بعد" : ""}
+            End {draft.to < draft.from ? "Next day" : ""}
             <input
               type="time"
               required
@@ -195,7 +195,7 @@ export function Shifts() {
             />
           </label>
           <label>
-            مهلت ورود به دقیقه
+            Grace period in minutes
             <input
               type="number"
               min={0}
@@ -205,7 +205,7 @@ export function Shifts() {
             />
           </label>
         </div>
-        <h3>روزهای شروع شیفت</h3>
+        <h3>Shift start days</h3>
         <div className="row">
           {[6, 0, 1, 2, 3, 4, 5].map((d) => (
             <button
@@ -221,14 +221,14 @@ export function Shifts() {
             </button>
           ))}
         </div>
-        <h3>اعضا · {draft.members.length.toLocaleString("fa-IR")} نفر</h3>
+        <h3>Members · {draft.members.length.toLocaleString("en-US")} people</h3>
         <div className="row">
           <select
-            aria-label="فیلتر اعضا براساس گروه"
+            aria-label="Filter members by group"
             value={group}
             onChange={(e) => filter(e.target.value)}
           >
-            <option value="">همه گروه‌ها</option>
+            <option value="">All groups</option>
             {data.groups.map((g) => (
               <option key={g[0]} value={g[0]}>
                 {g[2]}
@@ -247,14 +247,14 @@ export function Shifts() {
               })
             }
           >
-            انتخاب فهرست فعلی
+            Select visible people
           </button>
           <button
             type="button"
             className="ghost"
             onClick={() => set({ ...draft, members: [] })}
           >
-            پاک کردن همه انتخاب‌ها
+            Clear selection
           </button>
         </div>
         <div className="shift-people">
@@ -272,31 +272,31 @@ export function Shifts() {
           ))}
         </div>
         <p>
-          هر نفر در یک روز فقط یک شیفت شروع می‌کند. تغییر گروه افراد، اعضای
-          ذخیره‌شده را تغییر نمی‌دهد.
+          Each person can start only one shift per day. Changing groups does not affect
+          saved membership.
         </p>
         <footer>
-          <button>ذخیره شیفت</button>
+          <button>Save shift</button>
           {edit && (
             <button type="button" className="ghost" onClick={() => save(true)}>
-              حذف شیفت
+              Delete shift
             </button>
           )}
           <span role="alert">{message}</span>
         </footer>
       </form>
-      <h3>برنامه‌های ثبت‌شده</h3>
+      <h3>Saved schedules</h3>
       {plans.map((p) => (
         <div key={p[0]} className="row plan">
           <strong>{p[2]}</strong>
-          <bdi>{persianDate(p[3])}</bdi> تا <bdi>{persianDate(p[4])}</bdi>
+          <bdi>{formatDate(p[3])}</bdi> to <bdi>{formatDate(p[4])}</bdi>
           <span>
-            {clock(p[6])} تا {clock(p[7])}
-            {p[7] < p[6] ? " روز بعد" : ""}
+            {clock(p[6])} to {clock(p[7])}
+            {p[7] < p[6] ? " Next day" : ""}
           </span>
-          <span>{p[9].length} نفر</span>
+          <span>{p[9].length} people</span>
           <button className="ghost" onClick={() => open(p)}>
-            ویرایش
+            Edit
           </button>
         </div>
       ))}

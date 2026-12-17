@@ -3,21 +3,13 @@ import React, { useEffect, useState } from "react";
 import { validStream } from "./model.ts";
 import { follow } from "./feed.ts";
 type Props = { stream: string; autoPlay?: boolean } & (
-  | {
-      capture: () => Promise<void>;
-      useFrame: (image: Blob) => Promise<void>;
-      takePhoto?: never;
-    }
-  | { takePhoto: (image: Blob) => void; capture?: never; useFrame?: never }
+  | { editor: { running: boolean; run: (value: boolean) => void; deskMode: boolean; overlay: React.ReactNode }; takePhoto?: never }
+  | { takePhoto: (image: Blob) => void; editor?: never }
 );
-export function Preview({
-  stream,
-  autoPlay = false,
-  capture,
-  useFrame,
-  takePhoto,
-}: Props) {
-  const [running, run] = useState(autoPlay);
+export function Preview({ stream, autoPlay = false, editor, takePhoto }: Props) {
+  const [localRunning, setLocalRunning] = useState(autoPlay);
+  const running = editor?.running ?? localRunning;
+  const run = editor?.run ?? setLocalRunning;
   const [visible, show] = useState(!document.hidden);
   const [status, setStatus] = useState("");
   const [size, measure] = useState("");
@@ -35,7 +27,7 @@ export function Preview({
     setFrame(null);
     if (!running || !visible) return;
     const controller = new AbortController();
-    setStatus("در حال اتصال…");
+    setStatus("Connecting…");
     void follow(
       stream,
       controller.signal,
@@ -43,20 +35,20 @@ export function Preview({
         setFrame({
           blob,
           url: URL.createObjectURL(blob),
-          time: new Date().toLocaleTimeString("fa-IR"),
+          time: new Date().toLocaleTimeString("en-GB"),
         });
-        setStatus("متصل");
+        setStatus("Connected");
       },
       (message, seconds) => {
         setFrame(null);
         setStatus(
-          message + (seconds ? " تلاش مجدد پس از " + seconds + " ثانیه" : ""),
+          message + (seconds ? " Retrying in " + seconds + " seconds" : ""),
         );
         if (!seconds) run(false);
       },
     );
     return () => controller.abort();
-  }, [running, visible, stream]);
+  }, [running, visible, stream, run]);
   useEffect(
     () => () => {
       if (frame) URL.revokeObjectURL(frame.url);
@@ -74,50 +66,34 @@ export function Preview({
           }}
         >
           {!running && <Icon name="play" />}
-          {running ? "توقف پخش" : "پیش‌نمایش زنده"}
+          {running ? "Stop playback" : "Live preview"}
         </button>
-        {!running && capture && (
-          <button className="ghost" onClick={capture}>
-            تست تصویر RTSP
-          </button>
-        )}
-        {frame && (
-          <button
-            className={takePhoto ? "" : "ghost"}
-            onClick={() => {
-              if (takePhoto) return takePhoto(frame.blob);
-              void useFrame(frame.blob);
-              run(false);
-              setStatus("");
-            }}
-          >
-            {capture ? (
-              "انتخاب فریم برای زون"
-            ) : (
-              <>
-                <Icon name="camera" /> عکس بگیر
-              </>
-            )}
+        {frame && takePhoto && (
+          <button onClick={() => takePhoto(frame.blob)}>
+            <Icon name="camera" /> Take photo
           </button>
         )}
         {frame && (
           <a className="frame-download" href={frame.url} download="OmniEye.jpg">
-            دانلود عکس با وضوح اصلی
+            Download full-resolution image
           </a>
         )}
         <span role="status">{status}</span>
       </div>
       {frame && (
         <figure>
+          <div className={editor ? "frame" : undefined} data-desks={editor?.deskMode}>
           <img
-            alt="پیش‌نمایش زنده دوربین"
+            alt="Live camera preview"
             src={frame.url}
             onLoad={({ currentTarget: img }) =>
               measure(img.naturalWidth + "×" + img.naturalHeight)
             }
           />
+          {editor?.overlay}
+          </div>
           <figcaption>
-            آخرین دریافت · {frame.time} · <bdi dir="ltr">{size}</bdi>
+            Last received · {frame.time} · <bdi dir="ltr">{size}</bdi>
           </figcaption>
         </figure>
       )}

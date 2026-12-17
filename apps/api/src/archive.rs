@@ -9,11 +9,36 @@ pub(super) fn routes() -> Router<App> {
 }
 const CLEAN: &str = "DELETE FROM face_frames WHERE taken < now() - (SELECT days FROM archive_policy)*interval '1 day'";
 pub(super) async fn cleanup(db: PgPool) {
+    let mut retention = tokio::time::interval(Duration::from_secs(900));
+    let mut tracks = tokio::time::interval(Duration::from_secs(30));
     loop {
-        if sqlx::query(CLEAN).execute(&db).await.is_err() {
+        let query = tokio::select! {
+            _ = retention.tick() => {
+                if sqlx::query("DELETE FROM scene_events WHERE taken < now()-interval '24 hours'")
+                    .execute(&db).await.is_err() {
+                    eprintln!("scene cleanup failed")
+                }
+                if sqlx::query("DELETE FROM desk_visits WHERE observed < now()-interval '30 days'")
+                    .execute(&db).await.is_err() {
+                    eprintln!("desk visit cleanup failed")
+                }
+                if sqlx::query("DELETE FROM desk_intervals WHERE observed < now()-interval '30 days'")
+                    .execute(&db).await.is_err() {
+                    eprintln!("desk cleanup failed")
+                }
+                CLEAN
+            },
+            _ = tracks.tick() => {
+                if sqlx::query("DELETE FROM building_presence WHERE seen < now()-interval '15 seconds'")
+                    .execute(&db).await.is_err() {
+                    eprintln!("building presence cleanup failed")
+                }
+                "DELETE FROM unknown_tracks WHERE last_seen <= now() - interval '60 seconds'"
+            },
+        };
+        if sqlx::query(query).execute(&db).await.is_err() {
             eprintln!("archive cleanup failed")
         }
-        tokio::time::sleep(Duration::from_secs(900)).await;
     }
 }
 async fn policy(State(s): State<App>) -> Result<Json<i32>> {

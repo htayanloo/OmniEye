@@ -28,3 +28,18 @@ test("limited shift list and no camera access", () => {
   assert.ok(result.limited);
   assert.ok(!result.hasCameras);
 });
+
+test("scene alerts name the object, camera and both locations", () => {
+  const result = notices({ shifts: [], cameras: [], scenes: [
+    [10, "Lobby", 200, ["moved", "chair", [.1,.4], [.8,.5]]],
+    [11, "Door", 100, ["person", "person", null, [.4,.3]]],
+    [12, "Lobby", 400, ["removed", "laptop", [.55,.5], null]],
+    [13, "Office", 300, ["added", "backpack", null, [.4,.7]]],
+  ]});
+  assert.deepEqual(result.items.map(x => x.title), [
+    "Laptop removed", "Backpack added", "Chair moved", "Person detected",
+  ]);
+  assert.equal(result.items[2].detail, "Lobby · middle left (10%, 40%) → middle right (80%, 50%)");
+  assert.equal(result.items[3].kind, "person");
+  assert.ok(result.hasCameras);
+});

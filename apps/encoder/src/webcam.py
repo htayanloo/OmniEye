@@ -1,34 +1,15 @@
-"""Process authorized webcam frames sequentially. Never write photos, embeddings or events."""
+"""Webcam tests are read-only. Only dashboard cameras can emit scene metadata."""
+import scene
+import struct
 from portrait import portrait
+from collections import OrderedDict
+from pipeline import Gallery, Motion
 import json
 import os
 import sys
 
-from encode import Encoder, MODEL, VERSION, Rejected
+from encode import Encoder, MODEL, VERSION, Rejected, head_pose, side_view
 from monitor import identify
-
-
-def head_pose(face):
-    # Project onto the eye line and its perpendicular to compensate for roll.
-    # Directions refer to the subject in the original, unmirrored frame.
-    x1, y1, x2, y2, nx, ny, lx, ly, rx, ry = map(float, face[4:14])
-    dx, dy = x2 - x1, y2 - y1
-    span = dx * dx + dy * dy
-    if span < 12 ** 2:
-        return "unknown", None
-    ex, ey = (x1 + x2) / 2, (y1 + y2) / 2
-    vertical = ((ly + ry) / 2 - ey) * dx - ((lx + rx) / 2 - ex) * dy
-    if vertical < .35 * span:
-        return "unknown", None
-    yaw = ((nx - ex) * dx + (ny - ey) * dy) / span
-    pitch = ((ny - ey) * dx - (nx - ex) * dy) / vertical
-    if abs(yaw) > .17:
-        return ("left" if yaw > 0 else "right"), None
-    if pitch < .44:
-        return "up", pitch
-    if pitch > .68:
-        return "down", pitch
-    return "front", pitch
 
 
 def pose_frame(encoder, jpeg):
@@ -47,15 +28,17 @@ def pose_frame(encoder, jpeg):
                 height=min(1, (y + height) / h) - top)
 
 
-def inspect_frame(db, encoder, jpeg, threshold, thumbnails=False):
-    image, faces = encoder.detect(jpeg)
+def inspect_frame(db, encoder, jpeg, threshold, thumbnails=False, cache=None, objects=False):
+    image, faces = encoder.detect(jpeg, live=True)
     h, w = image.shape[:2]
-    gallery = db.execute("""
+    gallery = len(cache.people) if cache is not None else db.execute("""
         SELECT count(DISTINCT f.person_id) FROM face_embeddings e
         JOIN person_photos f ON f.id=e.photo_id
         WHERE e.model=%s AND e.model_version=%s
     """, (MODEL, VERSION)).fetchone()[0]
     output = {"gallery": gallery, "faces": [], "truncated": False}
+    if objects:
+        output["objects"] = scene.detect(encoder, image)
     if faces is None:
         return output
     output["truncated"] = len(faces) > 10
@@ -67,8 +50,10 @@ def inspect_frame(db, encoder, jpeg, threshold, thumbnails=False):
             continue
         result = dict(x=left, y=top, width=right-left, height=bottom-top,
                       name=None, id=None, score=None)
+        if gallery or thumbnails:
+            feature = encoder.feature(image, face)
         if gallery:
-            match = identify(db, encoder.feature(image, face), threshold)
+            match = identify(cache if cache is not None else db, feature, threshold, alternative=side_view(encoder, image, face))
             if match:
                 (person, revision), score = match
                 row = db.execute("SELECT name FROM people WHERE id=%s AND revision=%s",
@@ -76,6 +61,8 @@ def inspect_frame(db, encoder, jpeg, threshold, thumbnails=False):
                 if row:
                     result.update(name=row[0], id=person, score=score)
         if thumbnails:
+            if result["id"] is None:
+                result["feature"] = feature
             result["portrait"] = portrait(encoder.cv, image, left*w, top*h,
                                           (right-left)*w, (bottom-top)*h)
         output["faces"].append(result)
@@ -83,13 +70,22 @@ def inspect_frame(db, encoder, jpeg, threshold, thumbnails=False):
 
 
 def serve(db, encoder, threshold, source, sink):
+    recent = OrderedDict()
+    gallery = Gallery()
     while header := source.read(4):
         flags = int.from_bytes(header, "big")
-        size = flags & 0x3fffffff
+        size = flags & 0x07ffffff
+        objects = bool(flags & 0x10000000)
+        faces = not bool(flags & 0x08000000)
         pose_only = bool(flags & 0x40000000)
         thumbnails = bool(flags & 0x80000000)
         if len(header) != 4 or not 0 < size <= 16 * 1024 * 1024:
             raise ValueError("invalid input length")
+        camera = None
+        if flags & 0x20000000:
+            camera = source.read(8)
+            if len(camera) != 8:
+                raise EOFError("incomplete camera metadata")
         jpeg = source.read(size)
         if len(jpeg) != size:
             raise EOFError("incomplete frame")
@@ -99,7 +95,38 @@ def serve(db, encoder, threshold, source, sink):
             else:
                 with db.transaction():
                     db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-                    result = inspect_frame(db, encoder, jpeg, threshold, thumbnails)
+                    if camera is None:
+                        result = inspect_frame(db, encoder, jpeg, threshold, thumbnails)
+                    else:
+                        if faces and gallery.refresh(db):
+                            recent.clear()
+                        key = (camera, thumbnails, objects, faces)
+                        motion, previous = recent.pop(key, (Motion(), None))
+                        if motion.accept(encoder.cv, jpeg, recheck=bool(objects and previous and previous["faces"])):
+                            if faces:
+                                result = inspect_frame(db, encoder, jpeg, threshold, thumbnails, gallery, objects)
+                            else:
+                                result = dict(faces=[], gallery=0, truncated=False,
+                                              objects=scene.detect(encoder, encoder.decode(jpeg)))
+                            # Reuse only public box labels. No crops or features in this cache.
+                            previous = dict(result, unchanged=True, faces=[
+                                {k: v for k, v in face.items() if k not in ("feature", "portrait")}
+                                for face in result["faces"]
+                            ])
+                        else:
+                            result = previous
+                        recent[key] = motion, previous
+                        if len(recent) > 64:
+                            recent.popitem(last=False)
+            if camera is not None and "objects" in result:
+                centers = [scene.center(face) for face in result["faces"]]
+                identities = [] if result.get("unchanged") else [face.get("id") for face in result["faces"]]
+                visible = scene.sync(db, *struct.unpack(">ii", camera), result["objects"], centers, identities)
+                result = dict(result, objects=visible)
+            if camera is not None and not result.get("unchanged"):
+                scene.building_sighting(db, *struct.unpack(">ii", camera),
+                                         [face.get("id") for face in result["faces"]],
+                                         result.get("objects", []))
             payload = json.dumps(result, allow_nan=False).encode()
             del result
         except (Rejected, encoder.cv.error):

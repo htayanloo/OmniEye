@@ -16,7 +16,8 @@ __pycache__/
 *.sqlite*
 *.sql
 *.sql.*
-!apps/api/src/00[1-8]_*.sql
+!apps/api/src/00[1-9]_*.sql
+!apps/api/src/010_building.sql
 !apps/api/src/shift_report.sql
 *.xlsx
 *.csv

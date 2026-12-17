@@ -1,6 +1,7 @@
+import { roleLabel } from "./roleLabel.ts";
 import { useEffect, useState } from "react";
 import { ApiError, request } from "./api.ts";
-import { persianDate, today } from "./report.ts";
+import { formatDate, today } from "./report.ts";
 import {
   calendarKind,
   needsOriginal,
@@ -27,13 +28,13 @@ type History = {
   originals: [number, string, string, string, boolean][];
 };
 const stamp = (time: string) =>
-  persianDate(time.slice(0, 10)) + " " + time.slice(11);
+  formatDate(time.slice(0, 10)) + " " + time.slice(11);
 function explanation(e: unknown) {
   if (e instanceof ApiError && e.status === 413)
-    return "تعداد ردیف‌ها بیشتر از ۲۰۰۰ است. بازه یا فهرست افراد را محدود کنید.";
+    return "More than 2,000 rows. Narrow the date range or select fewer people.";
   if (e instanceof ApiError && e.status === 400)
-    return "اطلاعات و بازه حداکثر ۳۶۶ روزه را بررسی کنید.";
-  return e instanceof Error ? e.message : "درخواست انجام نشد.";
+    return "Check the details and use a range of up to 366 days.";
+  return e instanceof Error ? e.message : "Request failed.";
 }
 
 export function Adjustments() {
@@ -61,7 +62,7 @@ export function Adjustments() {
       .then((r) => r.json())
       .then((data) => setPeople(data.people))
       .catch(() => {
-        if (!ctrl.signal.aborted) notify("فهرست افراد بارگذاری نشد.");
+        if (!ctrl.signal.aborted) notify("Could not load people.");
       });
     return () => ctrl.abort();
   }, [reload]);
@@ -98,7 +99,7 @@ export function Adjustments() {
       if (id) {
         if (
           !confirm(
-            "این تغییر لغو شود؟ گزارش‌ها دوباره با اطلاعات قبلی محاسبه می‌شوند.",
+            "Cancel this change? Reports will be recalculated using the previous data.",
           )
         )
           return;
@@ -118,7 +119,7 @@ export function Adjustments() {
         if (
           (kind === "holiday" || kind === "exclude" || start !== until) &&
           !confirm(
-            `${kinds[kind]} از ${persianDate(start)} تا ${persianDate(until)} ثبت شود؟`,
+            `${kinds[kind]} from ${formatDate(start)} to ${formatDate(until)} — save this change?`,
           )
         )
           return;
@@ -128,7 +129,7 @@ export function Adjustments() {
         pick("");
         clock("");
       }
-      notify(id ? "تغییر لغو شد." : "تغییر ثبت شد.");
+      notify(id ? "Change canceled." : "Change saved.");
       refresh((v) => v + 1);
     } catch (e) {
       notify(explanation(e));
@@ -138,7 +139,7 @@ export function Adjustments() {
   }
   return (
     <fieldset className="adjustments" disabled={busy}>
-      <h2>تقویم و اصلاح تردد</h2>
+      <h2>Calendar and adjustments</h2>
       <form
         onChange={() => notify("")}
         onSubmit={(e) => {
@@ -148,7 +149,7 @@ export function Adjustments() {
       >
         <div className="shift-fields">
           <label>
-            نوع تغییر
+            Change type
             <select
               value={kind}
               onChange={(e) => {
@@ -166,7 +167,7 @@ export function Adjustments() {
             </select>
           </label>
           <label>
-            {calendar ? "از تاریخ" : "تاریخ رویداد"}
+            {calendar ? "Start date" : "Event date"}
             <input
               type="date"
               required
@@ -177,11 +178,11 @@ export function Adjustments() {
                 from(date);
               }}
             />
-            <bdi>{persianDate(start)}</bdi>
+            <bdi>{formatDate(start)}</bdi>
           </label>
           {calendar && (
             <label>
-              تا تاریخ
+              End date
               <input
                 type="date"
                 required
@@ -189,18 +190,18 @@ export function Adjustments() {
                 value={end}
                 onChange={(e) => to(e.target.value)}
               />
-              <bdi>{persianDate(end)}</bdi>
+              <bdi>{formatDate(end)}</bdi>
             </label>
           )}
           {kind !== "holiday" && (
             <label>
-              فرد
+              Person
               <select
                 required
                 value={person}
                 onChange={(e) => select(e.target.value)}
               >
-                <option value="">انتخاب فرد</option>
+                <option value="">Select person</option>
                 {people.map(([id, , name]) => (
                   <option key={id} value={id}>
                     {name} · #{id}
@@ -211,7 +212,7 @@ export function Adjustments() {
           )}
           {needsOriginal(kind) && (
             <label>
-              رویداد اصلی
+              Original event
               <select
                 required
                 value={event}
@@ -226,24 +227,24 @@ export function Adjustments() {
                   }
                 }}
               >
-                <option value="">انتخاب رویداد</option>
+                <option value="">Select event</option>
                 {history?.originals.map(([id, at, type, camera, used]) => (
                   <option disabled={used} key={id} value={id}>
-                    {at} · {type} · {camera} · #{id}
-                    {used ? " (اصلاح‌شده)" : ""}
+                    {at} · {roleLabel(type)} · {camera} · #{id}
+                    {used ? " (Corrected)" : ""}
                   </option>
                 ))}
               </select>
               {person &&
                 history &&
                 !history.originals.length &&
-                "در این روز رویداد دوربین وجود ندارد."}
+                "No camera events on this date."}
             </label>
           )}
           {needsTime(kind) && (
             <>
               <label>
-                ساعت تهران
+                Tehran time
                 <input
                   type="time"
                   step="1"
@@ -253,17 +254,17 @@ export function Adjustments() {
                 />
               </label>
               <label>
-                نوع تردد
+                Event type
                 <select value={role} onChange={(e) => setRole(e.target.value)}>
                   {["ورود", "خروج", "حضور"].map((r) => (
-                    <option key={r}>{r}</option>
+                    <option key={r} value={r}>{roleLabel(r)}</option>
                   ))}
                 </select>
               </label>
             </>
           )}
           <label>
-            {kind === "holiday" ? "عنوان تعطیلی" : "دلیل ثبت"}
+            {kind === "holiday" ? "Holiday name" : "Reason for change"}
             <input
               required
               maxLength={100}
@@ -274,42 +275,42 @@ export function Adjustments() {
         </div>
         <p>
           {calendar
-            ? "تغییر برای کل روز شروع شیفت اعمال می‌شود. تعطیلی برای همه است و مرخصی یا مأموریت فرد اولویت دارد."
-            : "رویداد اصلی دوربین حفظ می‌شود. برای تغییر مجدد، ابتدا اصلاح قبلی را لغو کنید."}
+            ? "The change applies to the entire shift start date. Holidays apply to everyone. Individual leave and business trips take precedence."
+            : "The original camera event is preserved. Cancel the previous correction before making another change."}
         </p>
         <div className="row">
-          <button>ثبت تغییر</button>
+          <button>Save change</button>
           <span role="status">{message}</span>
         </div>
       </form>
       <div className="row">
-        <h3>سوابق تاریخ و فرد انتخابی</h3>
+        <h3>History for the selected date and person</h3>
         <button className="ghost" onClick={() => refresh((v) => v + 1)}>
-          تازه‌سازی
+          Refresh
         </button>
       </div>
       <p>
-        با انتخاب نکردن فرد، سوابق همه نمایش داده می‌شود. لغو هر ردیف فقط همان
-        روز را تغییر می‌دهد.
+        Leave the person field empty to see everyone. Canceling a row affects only
+        that day.
       </p>
       {error && <p role="alert">{error}</p>}
       {history &&
         (!history.changes.length ? (
-          <p>تغییری ثبت نشده است.</p>
+          <p>No changes recorded.</p>
         ) : (
           <div className="report-scroll">
             <table>
               <thead>
                 <tr>
                   {[
-                    "تاریخ",
-                    "فرد",
-                    "نوع",
-                    "رویداد اصلی",
-                    "تردد دستی",
-                    "دلیل",
-                    "زمان ثبت",
-                    "وضعیت",
+                    "Date",
+                    "Person",
+                    "Type",
+                    "Original event",
+                    "Manual event",
+                    "Reason",
+                    "Created at",
+                    "Status",
                   ].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
@@ -335,30 +336,30 @@ export function Adjustments() {
                     );
                     return (
                       <tr key={id}>
-                        <td>{persianDate(date)}</td>
-                        <td>{pid ? name + " · #" + pid : "همه"}</td>
+                        <td>{formatDate(date)}</td>
+                        <td>{pid ? name + " · #" + pid : "All"}</td>
                         <td>{kinds[type]}</td>
                         <td>
                           {old
-                            ? old[1] + " · " + old[2] + " · " + old[3]
+                            ? old[1] + " · " + roleLabel(old[2]) + " · " + old[3]
                             : original
                               ? "#" + original
                               : "—"}
                         </td>
-                        <td>{r ? r + " · " + t : "—"}</td>
+                        <td>{r ? roleLabel(r) + " · " + t : "—"}</td>
                         <td>{note}</td>
                         <td>
                           <bdi>{stamp(created)}</bdi>
                         </td>
                         <td>
                           {revoked ? (
-                            "لغو شده · " + stamp(revoked)
+                            "Canceled · " + stamp(revoked)
                           ) : (
                             <button
                               className="ghost"
                               onClick={() => submit(id)}
                             >
-                              لغو تغییر
+                              Cancel change
                             </button>
                           )}
                         </td>

@@ -26,7 +26,7 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
     try {
       await fn();
     } catch (e) {
-      tell(e instanceof Error ? e.message : "خطا در دریافت آرشیو");
+      tell(e instanceof Error ? e.message : "Could not load archive");
     } finally {
       wait(false);
     }
@@ -56,7 +56,7 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
     <main className="events archive">
       <section>
         <div className="row">
-          <h2>جست‌وجوی تصاویر</h2>
+          <h2>Search images</h2>
           <form
             className="row"
             onSubmit={(e) => {
@@ -65,9 +65,9 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
                 saved &&
                 days < saved &&
                 !confirm(
-                  "تصاویر قدیمی‌تر از " +
+                  "Permanently delete images older than " +
                     days +
-                    " روز برای همیشه حذف می‌شوند. ادامه می‌دهید؟",
+                    " days. Continue?",
                 )
               )
                 return;
@@ -76,12 +76,12 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
                 policy(days);
                 show([]);
                 await load();
-                tell("مدت نگهداری ذخیره شد.");
+                tell("Retention period saved.");
               });
             }}
           >
             <label>
-              نگهداری (روز)
+              Retention (days)
               <input
                 type="number"
                 min={1}
@@ -91,7 +91,7 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
                 onChange={(e) => edit(+e.target.value)}
               />
             </label>
-            <button disabled={busy || !saved || saved === days}>ذخیره</button>
+            <button disabled={busy || !saved || saved === days}>Save</button>
           </form>
         </div>
         <form
@@ -103,10 +103,10 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
         >
           {(["start", "end", "camera", "person"] as const).map((field, i) => (
             <label key={field}>
-              {["از تاریخ", "تا تاریخ", "دوربین", "فرد"][i]}
+              {["Start date", "End date", "Camera", "Person"][i]}
               <input
                 type={i < 2 ? "date" : "search"}
-                placeholder={i >= 2 ? "نام یا شناسه" : undefined}
+                placeholder={i >= 2 ? "Name or ID" : undefined}
                 required={i < 2}
                 value={filters[field]}
                 onChange={(e) => set({ ...filters, [field]: e.target.value })}
@@ -114,27 +114,27 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
             </label>
           ))}
           <label>
-            وضعیت
+            Status
             <select
               value={filters.status}
               onChange={(e) => set({ ...filters, status: e.target.value })}
             >
-              <option value="all">همه</option>
-              <option value="known">شناسایی‌شده</option>
-              <option value="unknown">بدون تطبیق</option>
+              <option value="all">All</option>
+              <option value="known">Recognized</option>
+              <option value="unknown">Unmatched</option>
             </select>
           </label>
           <button disabled={busy || filters.start > filters.end}>
-            جست‌وجو
+            Search
           </button>
         </form>
-        <p>زمان‌ها به وقت تهران هستند. برای دیدن تصویر کامل روی چهره بزنید.</p>
+        <p>Times are in Tehran time. Select a face to see the full image.</p>
         <div role="status">
           {filters.start > filters.end
-            ? "تاریخ پایان پیش از شروع است."
+            ? "End date precedes start date."
             : busy
-              ? "در حال دریافت…"
-              : msg || (!rows.length ? "تصویری در این بازه پیدا نشد." : "")}
+              ? "Loading…"
+              : msg || (!rows.length ? "No images found in this period." : "")}
         </div>
         <div className="archive-grid">
           {rows.flatMap((row) =>
@@ -155,7 +155,7 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
               >
                 <img loading="lazy" src={face.portrait} alt="" />
                 <strong className="match-state" data-known={face.id !== null}>
-                  {face.name ?? "ناشناس"}
+                  {face.name ?? "Unknown"}
                 </strong>
                 <span>{row[2]}</span>
                 <time dir="ltr">{row[1]}</time>
@@ -165,7 +165,7 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
         </div>
         {hasMore && (
           <button disabled={busy} onClick={() => void run(() => load(true))}>
-            نمایش موارد قدیمی‌تر
+            Show older results
           </button>
         )}
         <dialog
@@ -177,17 +177,17 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
             <>
               <div className="row">
                 <h2>
-                  {full.face.name ?? "ناشناس"} · {full.row[2]}
+                  {full.face.name ?? "Unknown"} · {full.row[2]}
                 </h2>
                 <button
                   className="ghost"
                   onClick={() => dialog.current?.close()}
                 >
-                  بستن
+                  Close
                 </button>
               </div>
               <div className="archive-image">
-                <img src={full.src} alt="تصویر کامل دوربین" />
+                <img src={full.src} alt="Full camera image" />
                 <div
                   className="monitor-box"
                   data-known={full.face.id !== null}
@@ -203,14 +203,14 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
                 <time dir="ltr">{full.row[1]}</time>
                 {full.face.id === null && (
                   <button onClick={() => enroll(full.face.portrait)}>
-                    افزودن به افراد
+                    Add to people
                   </button>
                 )}
                 <button
                   className="ghost"
                   onClick={() => {
                     if (
-                      confirm("تصویر کامل و همهٔ چهره‌های این فریم حذف شوند؟")
+                      confirm("Delete the full image and all faces in this frame?")
                     ) {
                       dialog.current?.close();
                       void run(async () => {
@@ -220,7 +220,7 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
                     }
                   }}
                 >
-                  حذف فریم
+                  Delete frame
                 </button>
               </div>
             </>

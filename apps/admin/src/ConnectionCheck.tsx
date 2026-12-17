@@ -60,8 +60,8 @@ export function ConnectionCheck({ stream, savedUser, onVerified }: Props) {
       requireAuth(login);
       report(
         login
-          ? "ورود موفق بود و تصویر دریافت شد."
-          : "تصویر بدون نیاز به رمز دریافت شد.",
+          ? "Signed in and received an image."
+          : "Image received without a password.",
       );
       onVerified(connection);
     } catch (error) {
@@ -70,14 +70,14 @@ export function ConnectionCheck({ stream, savedUser, onVerified }: Props) {
         requireAuth(true);
         report(
           login
-            ? "نام کاربری یا رمز دوربین پذیرفته نشد."
-            : "دوربین به نام کاربری و رمز عبور نیاز دارد.",
+            ? "Camera rejected the username or password."
+            : "Camera requires a username and password.",
         );
       } else
         report(
           error instanceof Error && error.message
             ? error.message
-            : "تصویر دریافت نشد. نشانی و اتصال دوربین را بررسی کنید.",
+            : "No image received. Check the camera address and connection.",
         );
     } finally {
       if (!ctrl.signal.aborted) wait(false);
@@ -98,24 +98,24 @@ export function ConnectionCheck({ stream, savedUser, onVerified }: Props) {
   if (!validStream(stream))
     return (
       <p role="status">
-        یک IP محلی مانند 192.168.1.20 یا نشانی RTSP بدون نام کاربری و رمز وارد
-        کنید.
+        Enter a local IP such as 192.168.1.20 or an RTSP address without a username or
+        password.
       </p>
     );
   return (
     <div className="connection-check">
       <div role="status">
         {checking
-          ? "در حال دریافت تصویر از دوربین…"
+          ? "Fetching camera image…"
           : message ||
             (!auth
-              ? "در انتظار بررسی نشانی…"
-              : "نام کاربری و رمز را وارد کنید.")}
+              ? "Waiting to check address…"
+              : "Enter a username and password.")}
       </div>
       {auth && (
         <div className="row">
           <label>
-            نام کاربری دوربین
+            Camera username
             <input
               dir="ltr"
               autoComplete="off"
@@ -128,7 +128,7 @@ export function ConnectionCheck({ stream, savedUser, onVerified }: Props) {
             />
           </label>
           <label>
-            رمز عبور دوربین
+            Camera password
             <input
               dir="ltr"
               type="password"
@@ -145,7 +145,7 @@ export function ConnectionCheck({ stream, savedUser, onVerified }: Props) {
             disabled={checking || !username.trim() || !password}
             onClick={() => void test(true)}
           >
-            بررسی ورود و تصویر
+            Test login and image
           </button>
         </div>
       )}
@@ -153,13 +153,13 @@ export function ConnectionCheck({ stream, savedUser, onVerified }: Props) {
         <>
           <img
             src={frame}
-            alt="تصویر آزمایشی دوربین"
+            alt="Camera preview"
             onLoad={({ currentTarget: img }) =>
               measure(img.naturalWidth + "×" + img.naturalHeight)
             }
           />
           <a className="frame-download" href={frame} download="OmniEye.jpg">
-            دانلود عکس · <bdi dir="ltr">{size}</bdi>
+            Download photo · <bdi dir="ltr">{size}</bdi>
           </a>
         </>
       )}
@@ -173,7 +173,7 @@ export function ConnectionCheck({ stream, savedUser, onVerified }: Props) {
               void test(false);
             }}
           >
-            بررسی دوباره بدون رمز
+            Retry without credentials
           </button>
           {!auth && !frame && (
             <button
@@ -183,7 +183,7 @@ export function ConnectionCheck({ stream, savedUser, onVerified }: Props) {
                 requireAuth(true);
               }}
             >
-              ورود با نام کاربری و رمز
+              Sign in with a username and password
             </button>
           )}
         </div>

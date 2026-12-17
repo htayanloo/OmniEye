@@ -5,7 +5,8 @@ api() {
   curl -sS --max-time 15 -H 'X-OmniEye: 1' "$@"
 }
 curl -fsS --max-time 5 "$base/health"
-page=$(curl -fsS --max-time 5 "$base/")
+curl -fsS --max-time 5 "$base/" | grep -q "Open console"
+page=$(curl -fsS --max-time 5 "$base/console.html")
 echo "$page" | grep -q omnieye-api
 code() {
   api -o /dev/null -w '%{http_code}' "$@"

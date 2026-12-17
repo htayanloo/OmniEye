@@ -1,10 +1,10 @@
 import type { Camera } from "./model.ts";
 import type { ReportEvent } from "./report.ts";
 export const groups = [
-  { label: "دوربین‌های ورود", kind: "rtsp", role: "ورود" },
-  { label: "دوربین‌های خروج", kind: "rtsp", role: "خروج" },
-  { label: "پایش حضور", kind: "rtsp", role: "حضور" },
-  { label: "وب‌کم‌های محلی", kind: "webcam", role: "" },
+  { label: "Entry cameras", kind: "rtsp", role: "ورود" },
+  { label: "Exit cameras", kind: "rtsp", role: "خروج" },
+  { label: "Presence monitoring", kind: "rtsp", role: "حضور" },
+  { label: "Local webcams", kind: "webcam", role: "" },
 ];
 export function equipment(cameras: Camera[]) {
   return groups.map((g) => {

@@ -1,18 +1,18 @@
 const labels: Record<string, string> = {
-  pending: "در صف پردازش",
-  ready: "آماده تشخیص",
-  no_face: "بدون چهره",
-  multiple_faces: "چند چهره",
-  invalid_size: "ابعاد نامناسب",
-  invalid_image: "تصویر نامعتبر",
-  invalid_feature: "چهره نامعتبر",
-  unsaved: "ذخیره نشده",
+  pending: "Queued",
+  ready: "Ready for recognition",
+  no_face: "No face",
+  multiple_faces: "Multiple faces",
+  invalid_size: "Invalid dimensions",
+  invalid_image: "Invalid image",
+  invalid_feature: "Invalid face",
+  unsaved: "Unsaved",
 };
 
 export function describePhoto(src: string, saved: string[], states: string[]) {
   const position = saved.indexOf(src);
   const state = position < 0 ? "unsaved" : (states[position] ?? "pending");
-  return { state, label: labels[state] ?? "نیاز به بررسی" };
+  return { state, label: labels[state] ?? "Needs review" };
 }
 
 export function photoSummary(
@@ -27,11 +27,11 @@ export function photoSummary(
   ).length;
   const parts = [];
   if (ready)
-    parts.push(ready.toLocaleString("fa-IR") + " عکس برای تشخیص آماده است.");
-  if (rejected) parts.push("عکس‌های ردشده را حذف یا جایگزین کنید.");
+    parts.push(ready.toLocaleString("en-US") + (ready === 1 ? " photo ready for recognition." : " photos ready for recognition."));
+  if (rejected) parts.push("Remove or replace rejected photos.");
   if (statuses.includes("pending"))
-    parts.push("عکس‌های ذخیره‌شده در حال بررسی هستند.");
+    parts.push("Saved photos are being checked.");
   if (statuses.includes("unsaved") || photos.length !== saved.length)
-    parts.push("برای ثبت تغییرات عکس‌ها، «ذخیره فرد» را بزنید.");
+    parts.push("Select “Save person” to save your photo changes.");
   return parts.join(" ");
 }

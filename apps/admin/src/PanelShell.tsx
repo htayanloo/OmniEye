@@ -4,23 +4,26 @@ import { Brand, Icon } from "./Icon.tsx";
 import { roles, type Identity } from "./Accounts.tsx";
 import { logout } from "./api.ts";
 const pages = [
-  ["monitor", "نظارت", "monitor", "نظارت زنده"],
-  ["dashboard", "داشبورد", "grid", "داشبورد نظارت"],
-  ["archive", "آرشیو چهره‌ها", "scan", "آرشیو چهره‌ها"],
-  ["events", "تردد و گزارش‌ها", "report", "تردد و گزارش‌ها"],
-  ["cameras", "دوربین‌ها", "camera", "مدیریت دوربین‌ها"],
-  ["directory", "افراد و گروه‌ها", "people", "افراد و گروه‌ها"],
-  ["users", "کاربران و فعالیت‌ها", "admin", "کاربران و فعالیت‌ها"],
+  ["monitor", "Monitoring", "monitor", "Live monitoring"],
+  ["building", "Building view", "building", "3D building view"],
+  ["resources", "Resources", "network", "Resource monitoring"],
+  ["dashboard", "Dashboard", "grid", "Monitoring dashboard"],
+  ["desks", "Desk occupancy", "zone", "Desk occupancy"],
+  ["archive", "Face archive", "scan", "Face archive"],
+  ["events", "Attendance and reports", "report", "Attendance and reports"],
+  ["cameras", "Cameras", "camera", "Manage cameras"],
+  ["directory", "People and groups", "people", "People and groups"],
+  ["users", "Users and activity", "admin", "Users and activity"],
 ] as const;
 const zone = { timeZone: "Asia/Tehran" };
-const date = new Intl.DateTimeFormat("fa-IR", {
+const date = new Intl.DateTimeFormat("en-GB", {
   ...zone,
   weekday: "long",
   year: "numeric",
   month: "long",
   day: "numeric",
 });
-const clock = new Intl.DateTimeFormat("fa-IR", {
+const clock = new Intl.DateTimeFormat("en-GB", {
   ...zone,
   timeStyle: "medium",
   hour12: false,
@@ -34,7 +37,7 @@ function TehranTime() {
   return (
     <time className="tehran">
       <span>{date.format(now)}</span>
-      <bdi>{clock.format(now)}</bdi> تهران
+      <bdi>{clock.format(now)}</bdi> Tehran
     </time>
   );
 }
@@ -60,7 +63,7 @@ export function PanelShell({
   const rail = (
     <>
       <Brand />
-      <nav aria-label="بخش‌های پنل">
+      <nav aria-label="Panel navigation">
         {pages
           .filter(([id]) => user.role === "admin" || id === "events")
           .map(([id, label, icon]) => (
@@ -94,14 +97,14 @@ export function PanelShell({
           </div>
         </div>
         <button
-          aria-label="خروج از حساب"
-          title="خروج از حساب"
+          aria-label="Sign out"
+          title="Sign out"
           onClick={() => logout().catch(() => fail(true))}
         >
           <Icon name="exit" />
-          خروج از حساب
+          Sign out
         </button>
-        {failed && <p role="alert">خروج انجام نشد. دوباره تلاش کنید.</p>}
+        {failed && <p role="alert">Could not sign out. Please try again.</p>}
       </div>
     </>
   );
@@ -111,7 +114,7 @@ export function PanelShell({
       <dialog
         ref={drawer}
         className="mobile-nav"
-        aria-label="فهرست بخش‌ها"
+        aria-label="Navigation"
         onClick={(e) => {
           if (e.target === drawer.current) drawer.current.close();
         }}
@@ -119,7 +122,7 @@ export function PanelShell({
         <div className="panel-rail">
           <button
             className="drawer-close"
-            aria-label="بستن فهرست"
+            aria-label="Close menu"
             onClick={() => drawer.current?.close()}
           >
             <Icon name="close" />
@@ -130,7 +133,7 @@ export function PanelShell({
       <header className="topline">
         <button
           className="menu-toggle ghost"
-          aria-label="فهرست بخش‌ها"
+          aria-label="Navigation"
           onClick={() => drawer.current?.showModal()}
         >
           <Icon name="menu" />
@@ -138,7 +141,7 @@ export function PanelShell({
         <button
           className="ghost fold"
           onClick={() => fold(!mini)}
-          aria-label={mini ? "باز کردن منو" : "جمع کردن منو"}
+          aria-label={mini ? "Open menu" : "Collapse menu"}
           aria-expanded={!mini}
         >
           <Icon name="fold" />

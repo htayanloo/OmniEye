@@ -3,7 +3,9 @@ mod accounts;
 mod adjustments;
 mod alerts;
 mod archive;
+mod building;
 mod dashboard;
+mod desks;
 mod directory;
 mod discovery;
 mod enrollment;
@@ -12,6 +14,7 @@ mod panel;
 mod permissions;
 mod preview;
 mod reports;
+mod resources;
 mod rtsp;
 mod sessions;
 mod shifts;
@@ -54,6 +57,12 @@ struct Zone {
     width: f64,
     height: f64,
 }
+#[derive(Serialize, Deserialize)]
+struct Desk {
+    id: String,
+    #[serde(flatten)]
+    area: Zone,
+}
 fn enabled_by_default() -> bool {
     true
 }
@@ -66,8 +75,34 @@ enum CameraKind {
     Webcam,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy)]
+#[serde(default)]
+struct Engines {
+    faces: bool,
+    people: bool,
+    objects: bool,
+    desks: bool,
+    attendance: bool,
+    archive: bool,
+}
+
+impl Default for Engines {
+    fn default() -> Self {
+        Self {
+            faces: true,
+            people: true,
+            objects: true,
+            desks: true,
+            attendance: true,
+            archive: true,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Camera {
+    #[serde(default)]
+    engines: Engines,
     #[serde(default)]
     kind: CameraKind,
     #[serde(default = "enabled_by_default")]
@@ -79,6 +114,8 @@ struct Camera {
     role: String,
     image: String,
     zones: Vec<Zone>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    desks: Vec<Desk>,
 }
 #[derive(Serialize)]
 struct Record {
@@ -125,15 +162,33 @@ impl Camera {
             || !matches!(self.role.as_str(), "ورود" | "خروج" | "حضور")
             || (!self.image.is_empty() && !self.image.starts_with("data:image/jpeg;base64,"))
             || self.zones.len() > 128
-            || self.zones.iter().any(|z| {
-                !valid_name(&z.name)
-                    || z.x < 0.
-                    || z.y < 0.
-                    || z.width < 0.005
-                    || z.height < 0.005
-                    || z.x + z.width > 1.
-                    || z.y + z.height > 1.
+            || self.desks.len() > 128
+            || (!self.desks.is_empty() && matches!(self.kind, CameraKind::Webcam))
+            || self.desks.iter().enumerate().any(|(i, desk)| {
+                desk.id.len() != 32
+                    || !desk.id.bytes().all(|b| b.is_ascii_hexdigit())
+                    || self.desks[..i].iter().any(|other| {
+                        other.id == desk.id
+                            || other
+                                .area
+                                .name
+                                .trim()
+                                .eq_ignore_ascii_case(desk.area.name.trim())
+                    })
             })
+            || self
+                .zones
+                .iter()
+                .chain(self.desks.iter().map(|d| &d.area))
+                .any(|z| {
+                    !valid_name(&z.name)
+                        || z.x < 0.
+                        || z.y < 0.
+                        || z.width < 0.005
+                        || z.height < 0.005
+                        || z.x + z.width > 1.
+                        || z.y + z.height > 1.
+                })
         {
             return Err(Code::BAD_REQUEST);
         }
@@ -240,6 +295,44 @@ async fn create(State(s): State<App>, Json(input): Json<rtsp::Input>) -> Result<
         camera: c,
     }))
 }
+#[derive(Deserialize)]
+struct EngineUpdate {
+    id: i32,
+    revision: i32,
+    engines: Engines,
+}
+
+async fn update_engines(
+    State(s): State<App>,
+    Json(mut updates): Json<Vec<EngineUpdate>>,
+) -> Result<Code> {
+    updates.sort_by_key(|u| u.id);
+    if updates.is_empty() || updates.windows(2).any(|p| p[0].id == p[1].id) {
+        return Err(Code::BAD_REQUEST);
+    }
+    let mut tx = s.db.begin().await.map_err(db_error)?;
+    for item in &updates {
+        let changed = sqlx::query(
+            "UPDATE cameras SET data=jsonb_set(data,'{engines}',$3::jsonb),revision=revision+1
+             WHERE id=$1 AND revision=$2 AND coalesce(data->>'kind','rtsp')='rtsp'",
+        )
+        .bind(item.id)
+        .bind(item.revision)
+        .bind(DbJson(item.engines))
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        if changed.rows_affected() != 1 {
+            return Err(Code::CONFLICT);
+        }
+    }
+    tx.commit().await.map_err(db_error)?;
+    for item in updates {
+        let _ = s.changes.send(item.id);
+    }
+    Ok(Code::NO_CONTENT)
+}
+
 async fn update(
     State(s): State<App>,
     Path((id, rev)): Path<(i32, i32)>,
@@ -334,7 +427,14 @@ async fn snapshot(
     Json(p): Json<Probe>,
 ) -> Result<([(&'static str, &'static str); 1], Vec<u8>)> {
     let (mut cmd, mut permit) = source(&s, &p.stream).await?;
-    let Ok(_permit) = s.slots.try_acquire() else {
+    // Reuse a healthy full-resolution preview before launching another decoder.
+    // Wait for its next JPEG so a confirmation cannot reuse the previous sample.
+    let slot = if s.previews.latest(&p.stream).is_ok() {
+        None
+    } else {
+        s.slots.try_acquire().ok()
+    };
+    let Some(_permit) = slot else {
         let bytes = tokio::select! {
             biased;
             _ = permit.revoked() => return Err(Code::FORBIDDEN),
@@ -452,6 +552,12 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     sqlx::raw_sql(include_str!("008_archive.sql"))
         .execute(&db)
         .await?;
+    sqlx::raw_sql(include_str!("009_desks.sql"))
+        .execute(&db)
+        .await?;
+    sqlx::raw_sql(include_str!("010_building.sql"))
+        .execute(&db)
+        .await?;
     tokio::spawn(archive::cleanup(db.clone()));
     let admin = std::env::var("ADMIN_KEY")?;
     if admin.len() != 64 || !admin.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -480,7 +586,11 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let protected = Router::new()
         .merge(accounts::routes())
         .merge(archive::routes())
+        .merge(building::routes())
         .route("/api/alerts", get(alerts::list))
+        .route("/api/desks", get(desks::list))
+        .route("/api/resources", get(resources::list))
+        .route("/api/cameras/engines", post(update_engines))
         .merge(directory::routes())
         .merge(dashboard::routes())
         .merge(adjustments::routes())
@@ -523,6 +633,7 @@ mod tests {
     #[test]
     fn webcam_does_not_accept_network_sources() {
         let mut camera = Camera {
+            engines: Engines::default(),
             kind: CameraKind::Webcam,
             name: "local".into(),
             enabled: true,
@@ -531,6 +642,7 @@ mod tests {
             role: "حضور".into(),
             image: String::new(),
             zones: vec![],
+            desks: vec![],
         };
         assert!(camera.validate().is_ok());
         camera.stream = "rtsp://host/live".into();

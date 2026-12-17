@@ -3,6 +3,7 @@ use axum::Extension;
 
 #[derive(Serialize)]
 pub(super) struct Alerts {
+    scenes: Vec<(i64, String, i64, DbJson<serde_json::Value>)>,
     shifts: Vec<(String, i32, String, String, i64, Option<i64>)>,
     cameras: Vec<(i32, String, Option<i64>, Option<i64>, bool)>,
 }
@@ -34,5 +35,23 @@ pub(super) async fn list(
     } else {
         vec![]
     };
-    Ok(Json(Alerts { shifts, cameras }))
+    let scenes = if user.role == "admin" {
+        sqlx::query_as(
+            "SELECT e.id,c.data->>'name',
+            floor(extract(epoch FROM e.taken)*1000)::bigint,e.change
+            FROM scene_events e JOIN cameras c ON c.id=e.camera_id
+            WHERE e.taken > now()-interval '24 hours'
+            ORDER BY e.taken DESC,e.id DESC LIMIT 200",
+        )
+        .fetch_all(&s.db)
+        .await
+        .map_err(db_error)?
+    } else {
+        vec![]
+    };
+    Ok(Json(Alerts {
+        shifts,
+        cameras,
+        scenes,
+    }))
 }

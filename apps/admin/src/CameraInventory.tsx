@@ -1,10 +1,12 @@
+import { EngineManager } from "./Engines.tsx";
+import { roleLabel } from "./roleLabel.ts";
 import { streamPaths } from "./discovery.ts";
 import { DiscoverRange } from "./Discovery.tsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./Icon.tsx";
 import type { Camera } from "./model.ts";
 import { defaults, inventory, paginate } from "./inventory.ts";
-const fa = (n: number) => n.toLocaleString("fa-IR");
+const numberLabel = (n: number) => n.toLocaleString("en-US");
 type Props = {
   scope: { kind: string; role: string };
   list: Camera[];
@@ -88,14 +90,14 @@ export function CameraInventory({
   return (
     <main className="inventory" data-compact={compact}>
       <div className="inventory-head">
-        <div className="status-tabs" role="group" aria-label="وضعیت دوربین">
+        <div className="status-tabs" role="group" aria-label="Camera status">
           {["all", "on", "off"].map((status, i) => (
             <button
               key={status}
               aria-pressed={filters.status === status}
               onClick={() => update({ status })}
             >
-              {["همه", "فعال", "غیرفعال"][i]} <b>{fa(counts[i])}</b>
+              {["All", "Active", "Inactive"][i]} <b>{numberLabel(counts[i])}</b>
             </button>
           ))}
         </div>
@@ -115,9 +117,10 @@ export function CameraInventory({
             }
           />
         )}
+        {remote && <EngineManager list={list} busy={busy} reload={reload} />}
         <button className="add-camera" disabled={busy} onClick={() => edit(-1)}>
           <Icon name="plus" />
-          افزودن دوربین
+          Add camera
         </button>
       </div>
       <div className="inventory-tools">
@@ -126,37 +129,37 @@ export function CameraInventory({
           <input
             ref={search}
             type="search"
-            aria-label="جست‌وجوی دوربین"
-            placeholder="جست‌وجوی نام، شناسه، IP، نشانی یا محدوده…"
+            aria-label="Search cameras"
+            placeholder="Search by name, ID, IP, address or zone…"
             value={filters.query}
             onChange={(e) => update({ query: e.target.value })}
           />
           <kbd>/</kbd>
         </label>
         <select
-          aria-label="نوع اتصال"
+          aria-label="Connection type"
           value={filters.kind}
           onChange={(e) => update({ kind: e.target.value })}
         >
-          <option value="">همه انواع اتصال</option>
-          <option value="rtsp">تحت شبکه</option>
-          <option value="webcam">وب‌کم</option>
+          <option value="">All connection types</option>
+          <option value="rtsp">Network</option>
+          <option value="webcam">Webcam</option>
         </select>
         <select
-          aria-label="نقش دوربین"
+          aria-label="Camera role"
           value={filters.role}
           onChange={(e) => update({ role: e.target.value })}
         >
-          <option value="">همه نقش‌ها</option>
+          <option value="">All roles</option>
           {["ورود", "خروج", "حضور"].map((r) => (
-            <option key={r}>{r}</option>
+            <option key={r} value={r}>{roleLabel(r)}</option>
           ))}
         </select>
         {filtered && (
           <button
             className="tool"
-            title="پاک کردن فیلترها"
-            aria-label="پاک کردن فیلترها"
+            title="Clear filters"
+            aria-label="Clear filters"
             onClick={() => update(defaults)}
           >
             <Icon name="close" />
@@ -167,8 +170,8 @@ export function CameraInventory({
             <button
               className="tool"
               disabled={busy}
-              aria-label="تازه‌سازی"
-              title="تازه‌سازی"
+              aria-label="Refresh"
+              title="Refresh"
               onClick={reload}
             >
               <Icon name="refresh" />
@@ -179,14 +182,14 @@ export function CameraInventory({
             onClick={() => density(!compact)}
             aria-pressed={compact}
           >
-            {compact ? "فشرده" : "راحت"}
+            {compact ? "Compact" : "Comfortable"}
           </button>
           {(["list", "grid"] as const).map((icon, i) => (
             <button
               className="tool"
               key={icon}
-              title={i ? "شبکه‌ای" : "لیستی"}
-              aria-label={i ? "شبکه‌ای" : "لیستی"}
+              title={i ? "Grid" : "List"}
+              aria-label={i ? "Grid" : "List"}
               aria-pressed={grid === !!i}
               onClick={() => tiles(!!i)}
             >
@@ -202,27 +205,27 @@ export function CameraInventory({
             <Icon name="camera" />
             <strong>
               {list.length
-                ? "دوربینی با این مشخصات پیدا نشد"
-                : "هنوز دوربینی ثبت نشده است"}
+                ? "No matching cameras"
+                : "No cameras yet"}
             </strong>
             {filtered && (
               <button className="ghost" onClick={() => update(defaults)}>
-                نمایش همه
+                Show all
               </button>
             )}
           </div>
         ) : (
-          <table aria-label="فهرست دوربین‌ها">
+          <table aria-label="Camera list">
             <thead>
               <tr>
-                {heading("name", "نام دوربین")}
-                {heading("id", "شناسه")}
-                {heading("stream", "نشانی دوربین")}
-                <th>اتصال</th>
-                {heading("role", "نقش")}
-                {heading("zones", "محدوده")}
-                {heading("enabled", "وضعیت")}
-                <th>عملیات</th>
+                {heading("name", "Camera name")}
+                {heading("id", "ID")}
+                {heading("stream", "Camera address")}
+                <th>Connection</th>
+                {heading("role", "Role")}
+                {heading("zones", "Zone")}
+                {heading("enabled", "Status")}
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -250,36 +253,36 @@ export function CameraInventory({
                       </bdi>
                     </td>
                     <td className="cam-kind">
-                      {c.kind === "rtsp" ? "تحت شبکه" : "وب‌کم"}
+                      {c.kind === "rtsp" ? "Network" : "Webcam"}
                     </td>
                     <td>
-                      <em data-role={c.role}>{c.role}</em>
+                      <em data-role={c.role}>{roleLabel(c.role)}</em>
                     </td>
                     <td
                       className="cam-zones"
-                      title={c.zones.map((z) => z.name).join("، ")}
+                      title={c.zones.map((z) => z.name).join(", ")}
                     >
-                      {fa(c.zones.length)}
-                      <span> محدوده</span>
+                      {numberLabel(c.zones.length)}
+                      <span> Zone</span>
                     </td>
                     <td>
                       <button
                         className="cam-state"
                         role="switch"
-                        aria-label={"فعال بودن " + c.name}
+                        aria-label={"Enabled " + c.name}
                         aria-checked={c.enabled}
                         disabled={busy}
                         onClick={() => toggle(i)}
                       >
                         <i />
-                        {c.enabled ? "فعال" : "غیرفعال"}
+                        {c.enabled ? "Active" : "Inactive"}
                       </button>
                     </td>
                     <td>
                       <div className="cam-actions">
                         <button
-                          title="نمایش زنده"
-                          aria-label={"نمایش زنده " + c.name}
+                          title="Live view"
+                          aria-label={"Live view " + c.name}
                           className="tool"
                           disabled={busy || !canPlay}
                           onClick={() => edit(i, true)}
@@ -288,8 +291,8 @@ export function CameraInventory({
                         </button>
                         <button
                           className="tool"
-                          title="ویرایش"
-                          aria-label={"ویرایش " + c.name}
+                          title="Edit"
+                          aria-label={"Edit " + c.name}
                           disabled={busy}
                           onClick={() => edit(i)}
                         >
@@ -317,19 +320,19 @@ export function CameraInventory({
                   aria-current={current === n ? "page" : undefined}
                   onClick={() => go(n)}
                 >
-                  {fa(n)}
+                  {numberLabel(n)}
                 </button>
               </span>
             ))}
         </div>
         <span>
           {rows.length
-            ? fa(start + 1) + " تا " + fa(start + items.length) + " از "
+            ? numberLabel(start + 1) + " to " + numberLabel(start + items.length) + " of "
             : ""}
-          {fa(rows.length)} دوربین
+          {numberLabel(rows.length)} Camera
         </span>
         <label>
-          در صفحه
+          per page
           <select
             value={size}
             onChange={(e) => {
@@ -339,7 +342,7 @@ export function CameraInventory({
           >
             {[10, 25, 50, 100].map((n) => (
               <option key={n} value={n}>
-                {fa(n)}
+                {numberLabel(n)}
               </option>
             ))}
           </select>

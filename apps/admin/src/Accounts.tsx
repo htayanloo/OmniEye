@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { request } from "./api.ts";
 export const roles = {
-  viewer: "مشاهده‌گر",
-  attendance: "مسئول تردد",
-  admin: "مدیر",
+  viewer: "Viewer",
+  attendance: "Attendance manager",
+  admin: "Administrator",
 };
 type Role = keyof typeof roles;
 export type Identity = { id: number; name: string; role: Role };
@@ -15,21 +15,21 @@ const options = Object.entries(roles).map(([key, title]) => (
   </option>
 ));
 const sections: Record<string, string> = {
-  users: "کاربر",
-  groups: "گروه",
-  people: "فرد",
-  cameras: "دوربین",
-  archive: "آرشیو چهره‌ها",
-  adjustments: "اصلاحات",
-  shifts: "شیفت",
-  session: "ورود",
+  users: "User",
+  groups: "Group",
+  people: "Person",
+  cameras: "Camera",
+  archive: "Face archive",
+  adjustments: "Adjustments",
+  shifts: "Shift",
+  session: "Session",
 };
 const verbs: Record<string, string> = {
-  POST: "ثبت",
-  PUT: "ویرایش",
-  PATCH: "تغییر وضعیت",
-  DELETE: "حذف یا لغو",
-  GET: "مشاهده",
+  POST: "Create",
+  PUT: "Edit",
+  PATCH: "Change status",
+  DELETE: "Delete or cancel",
+  GET: "View",
 };
 export function Accounts({ current }: { current: number }) {
   const [users, setUsers] = useState<User[]>([]);
@@ -48,7 +48,7 @@ export function Accounts({ current }: { current: number }) {
           body,
         );
         show((await response.json()) ?? "");
-        tell("تغییرات ذخیره شد.");
+        tell("Changes saved.");
       }
       const [list, history] = await Promise.all(
         ["users", "activity"].map(async (p) => (await request(p)).json()),
@@ -56,7 +56,7 @@ export function Accounts({ current }: { current: number }) {
       setUsers(list);
       setLogs(history);
     } catch (e) {
-      tell(e instanceof Error ? e.message : "خطای ارتباط");
+      tell(e instanceof Error ? e.message : "Connection error");
     } finally {
       setBusy(false);
     }
@@ -68,15 +68,15 @@ export function Accounts({ current }: { current: number }) {
     <main className="events accounts">
       <section>
         <div className="row">
-          <h2>مدیریت کاربران</h2>
+          <h2>User management</h2>
           <button disabled={busy} onClick={() => void run()}>
-            تازه‌سازی
+            Refresh
           </button>
         </div>
         <p>
-          مشاهده‌گر به رویدادها و گزارش‌ها دسترسی دارد. مسئول تردد می‌تواند
-          شیفت‌ها و تقویم را هم مدیریت و تردد را اصلاح کند. مدیر به همهٔ بخش‌ها
-          دسترسی دارد.
+          Viewers can access events and reports. Attendance managers can also
+          manage shifts, calendars and attendance corrections. Administrators have access to
+          all sections.
         </p>
         <form
           className="row"
@@ -92,36 +92,36 @@ export function Accounts({ current }: { current: number }) {
           }}
         >
           <label>
-            نام کاربر
+            Username
             <input required name="name" maxLength={60} pattern=".*\S.*" />
           </label>
           <label>
-            سطح دسترسی<select name="role">{options}</select>
+            Access level<select name="role">{options}</select>
           </label>
-          <button disabled={busy || !!secret}>ایجاد کاربر</button>
+          <button disabled={busy || !!secret}>Create user</button>
         </form>
         <div role="status">{message}</div>
         {secret && (
           <div className="personal-key">
-            کلید فقط همین بار نمایش داده می‌شود. آن را برای کاربر کپی کنید.
+            This key will only appear once. Copy it for the user.
             <input
-              aria-label="کلید جدید"
+              aria-label="New key"
               dir="ltr"
               readOnly
               value={secret}
               onFocus={(e) => e.target.select()}
             />
-            <button onClick={() => show("")}>کلید را برداشتم</button>
+            <button onClick={() => show("")}>I’ve copied the key</button>
           </div>
         )}
         <table>
           <thead>
             <tr>
-              <th>شناسه</th>
-              <th>نام</th>
-              <th>نقش</th>
-              <th>وضعیت</th>
-              <th>مدیریت</th>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -129,11 +129,11 @@ export function Accounts({ current }: { current: number }) {
               const update = (next: Role, active: boolean, rotate = false) => {
                 if (
                   confirm(
-                    "تغییر حساب «" +
+                    "Changing the account “" +
                       name +
-                      "» نشست‌های قبلی را باطل می‌کند." +
-                      (rotate ? " کلید قبلی نیز باطل می‌شود." : "") +
-                      " ادامه می‌دهید؟",
+                      "” invalidates existing sessions." +
+                      (rotate ? " The previous key will also expire." : "") +
+                      " Continue?",
                   )
                 )
                   void run("users/" + id + "/" + rev, {
@@ -150,30 +150,30 @@ export function Accounts({ current }: { current: number }) {
                   <td>
                     <select
                       disabled={disabled}
-                      aria-label={"نقش " + name}
+                      aria-label={"Role " + name}
                       value={role}
                       onChange={(e) => update(e.target.value as Role, enabled)}
                     >
                       {options}
                     </select>
                   </td>
-                  <td>{enabled ? "فعال" : "غیرفعال"}</td>
+                  <td>{enabled ? "Active" : "Inactive"}</td>
                   <td>
                     {id === current ? (
-                      "حساب شما"
+                      "Your account"
                     ) : (
                       <>
                         <button
                           disabled={disabled}
                           onClick={() => update(role, !enabled)}
                         >
-                          {enabled ? "غیرفعال‌سازی" : "فعال‌سازی"}
+                          {enabled ? "Deactivate" : "Activate"}
                         </button>{" "}
                         <button
                           disabled={disabled}
                           onClick={() => update(role, enabled, true)}
                         >
-                          کلید جدید
+                          New key
                         </button>
                       </>
                     )}
@@ -183,16 +183,16 @@ export function Accounts({ current }: { current: number }) {
             })}
           </tbody>
         </table>
-        {!busy && !users.length && <p>هنوز حسابی در فهرست نیست.</p>}
-        <h2>۱۰۰ فعالیت اخیر</h2>
+        {!busy && !users.length && <p>No accounts yet.</p>}
+        <h2>Last 100 actions</h2>
         <table>
           <thead>
             <tr>
-              <th>زمان تهران</th>
-              <th>کاربر</th>
-              <th>فعالیت</th>
-              <th>مسیر</th>
-              <th>نتیجه</th>
+              <th>Tehran time</th>
+              <th>User</th>
+              <th>Action</th>
+              <th>Path</th>
+              <th>Result</th>
             </tr>
           </thead>
           <tbody>
@@ -200,7 +200,7 @@ export function Accounts({ current }: { current: number }) {
               <tr key={id}>
                 <td dir="ltr">{time}</td>
                 <td>
-                  {name} ({actor})
+                  {actor === 0 ? "Primary administrator" : name} ({actor})
                 </td>
                 <td>
                   {verbs[method]} {sections[path.split("/")[2]] ?? ""}
@@ -208,10 +208,10 @@ export function Accounts({ current }: { current: number }) {
                 <td dir="ltr">{path}</td>
                 <td>
                   {status === null
-                    ? "نامشخص"
+                    ? "Unknown"
                     : status < 300
-                      ? "موفق"
-                      : "خطا " + status}
+                      ? "Success"
+                      : "Error " + status}
                 </td>
               </tr>
             ))}

@@ -124,9 +124,9 @@ export function NetworkScene({
   return (
     <section className="floor-panel">
       <h2>
-        پایش دوربین‌ها <small>نمای شماتیک گروه‌ها</small>
+        Camera monitoring <small>Camera group map</small>
         <button aria-pressed={heat} onClick={() => toggle(!heat)}>
-          وضعیت فعالیت
+          Activity status
         </button>
       </h2>
       <div className="map-window">
@@ -134,7 +134,7 @@ export function NetworkScene({
           viewBox="-25 0 950 570"
           style={{ width: zoom * 100 + "%", height: zoom * 100 + "%" }}
           role="img"
-          aria-label="گروه‌های دوربین"
+          aria-label="Camera groups"
         >
           <defs>
             <pattern
@@ -226,17 +226,17 @@ export function NetworkScene({
                   fill="#13202af5"
                   stroke="#64838e"
                 />
-                <text textAnchor="middle" fill="#e5edf5" fontSize="19" y="-81">
+                <text textAnchor="middle" fill="#e5edf5" fontSize="16" y="-81">
                   {node.label}
                 </text>
                 <text
                   textAnchor="middle"
                   fill={node.enabled < node.count ? "#efba74" : "#65e8d1"}
-                  fontSize="18"
+                  fontSize="15"
                   y="-52"
                 >
-                  {node.enabled.toLocaleString("fa")} فعال از{" "}
-                  {node.count.toLocaleString("fa")}
+                  {node.enabled.toLocaleString("en-US")} active /{" "}
+                  {node.count.toLocaleString("en-US")}
                 </text>
               </g>
             );
@@ -246,21 +246,21 @@ export function NetworkScene({
       <div className="map-tools">
         <span>
           {heat
-            ? "سبز  فعال • نارنجی  دارای غیرفعال • خاکستری  خالی"
-            : "برای مشاهدهٔ دوربین‌ها یک گروه را انتخاب کنید"}
+            ? "Green  Active • Orange  Some inactive • Gray  Empty"
+            : "Select a group to view its cameras"}
         </span>
         <button
-          aria-label="بزرگ‌نمایی"
+          aria-label="Zoom in"
           disabled={zoom >= 2}
           onClick={() => resize(zoom + 0.25)}
         >
           +
         </button>
-        <button aria-label="بازنشانی نقشه" onClick={() => resize(1)}>
-          {(zoom * 100).toLocaleString("fa")}٪
+        <button aria-label="Reset map" onClick={() => resize(1)}>
+          {(zoom * 100).toLocaleString("en-US")}%
         </button>
         <button
-          aria-label="کوچک‌نمایی"
+          aria-label="Zoom out"
           disabled={zoom <= 1}
           onClick={() => resize(zoom - 0.25)}
         >

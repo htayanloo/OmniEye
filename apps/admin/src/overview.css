@@ -159,7 +159,7 @@
 }
 .measurements button {
   background: var(--panel);
-  text-align: right;
+  text-align: start;
   justify-content: flex-start;
   gap: 12px;
   color: var(--muted);

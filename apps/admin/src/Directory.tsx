@@ -76,7 +76,7 @@ export function Directory({
     try {
       await action();
     } catch (e) {
-      notify(e instanceof Error ? e.message : "درخواست ناموفق بود.");
+      notify(e instanceof Error ? e.message : "Request failed.");
     } finally {
       wait(false);
     }
@@ -114,14 +114,14 @@ export function Directory({
           attempts++;
           if (attempts === 20)
             reportStatus(
-              "پردازش طولانی شده است. در صورت ادامه، وضعیت سرویس را بررسی کنید.",
+              "Processing is taking longer than usual. If this continues, check the service status.",
             );
           timer = setTimeout(check, attempts < 20 ? 1500 : 10000);
         } else reportStatus("");
       } catch (e) {
         if (!controller.signal.aborted)
           reportStatus(
-            e instanceof Error ? e.message : "وضعیت عکس‌ها دریافت نشد.",
+            e instanceof Error ? e.message : "Could not load photo status.",
           );
       }
     }
@@ -158,8 +158,8 @@ export function Directory({
     void run(refresh);
   }, []);
   function group(g?: Group, remove = false) {
-    const label = remove ? undefined : prompt("نام گروه", g?.[2])?.trim();
-    if (remove ? !confirm("گروه خالی حذف شود؟") : !label) return;
+    const label = remove ? undefined : prompt("Group name", g?.[2])?.trim();
+    if (remove ? !confirm("Delete this empty group?") : !label) return;
     void run(async () => {
       await request(
         g ? `groups/${g[0]}/${g[1]}` : "groups",
@@ -175,7 +175,7 @@ export function Directory({
     if (
       remove &&
       !confirm(
-        "فرد و تمام تصاویر، بردارها، ترددها، برنامه‌های شخصی و سوابق اصلاحات او حذف شوند؟",
+        "Delete this person and all their photos, embeddings, attendance records, schedules and corrections?",
       )
     )
       return;
@@ -191,9 +191,9 @@ export function Directory({
         const updated = await refresh();
         const person = updated.people.find((p) => p[0] === id);
         if (person && person[4] > 0) await loadPerson(person);
-        notify(remove ? "فرد حذف شد." : "اطلاعات ذخیره شد.");
+        notify(remove ? "Person deleted." : "Details saved.");
       } catch {
-        notify("تغییرات ثبت شد. برای دیدن نتیجه، فهرست را تازه کنید.");
+        notify("Changes saved. Refresh the list to see the result.");
       }
     });
   }
@@ -202,12 +202,12 @@ export function Directory({
       <main className="directory">
         <aside>
           <button onClick={reset}>
-            <Icon name="plus" /> فرد جدید
+            <Icon name="plus" /> New person
           </button>
-          <h3>افراد · {data.people.length}</h3>
+          <h3>People · {data.people.length}</h3>
           <input
-            aria-label="جستجوی افراد"
-            placeholder="جستجوی نام"
+            aria-label="Search people"
+            placeholder="Search by name"
             value={filter}
             onChange={(e) => search(e.target.value)}
           />
@@ -219,7 +219,7 @@ export function Directory({
                 className={selected?.[0] === p[0] ? "active" : "ghost"}
                 onClick={() => run(() => loadPerson(p))}
               >
-                {p[2]} · #{p[0]} · {p[4]} عکس
+                {p[2]} · #{p[0]} · {p[4]} Photo
               </button>
             ))}
         </aside>
@@ -227,15 +227,15 @@ export function Directory({
           <div className="row">
             <h2>
               <Icon name="people" />
-              {selected ? "ویرایش فرد" : "ثبت فرد"}
+              {selected ? "Edit person" : "Add person"}
             </h2>
             <button className="ghost" onClick={() => run(refresh)}>
-              تازه‌سازی فهرست
+              Refresh list
             </button>
           </div>
           <div className="row">
             <label>
-              نام و نام خانوادگی
+              Full name
               <input
                 value={draft.name}
                 maxLength={100}
@@ -243,14 +243,14 @@ export function Directory({
               />
             </label>
             <label>
-              گروه
+              Group
               <select
                 value={draft.group_id ?? ""}
                 onChange={(e) =>
                   set({ ...draft, group_id: Number(e.target.value) || null })
                 }
               >
-                <option value="">بدون گروه</option>
+                <option value="">No group</option>
                 {data.groups.map(([id, , name]) => (
                   <option key={id} value={id}>
                     {name}
@@ -261,32 +261,33 @@ export function Directory({
           </div>
           <div className="person-photos">
             <h3>
-              تصاویر فرد{" "}
+              Profile photos{" "}
               <em aria-live="polite">
-                {draft.photos.length.toLocaleString("fa-IR")} از ۶
+                {draft.photos.length.toLocaleString("en-US")} of 6
               </em>
             </h3>
             {draft.photos.length < photoLimit ? (
               <>
                 <p>
-                  تا ۶ عکس از زاویه‌های مختلف بگیرید یا بارگذاری کنید. در هر عکس
-                  فقط چهره همین فرد دیده شود.
+                  Use a clear front view and a three-quarter view from each side.
+                  Keep both eyes visible. For the sixth photo, use the entrance camera
+                  at the angle people normally walk past. Include only this person.
                 </p>
                 <small>
-                  با انتخاب وب‌کم، دوربین روشن می‌شود و از هر جهت یک عکس خودکار
-                  می‌گیرد. برای تخمین جهت، فریم‌های زنده و عکس‌های انتخابی به
-                  سرور همین پنل ارسال می‌شوند. فریم‌های زنده ذخیره نمی‌شوند.
+                  Selecting Webcam starts the camera and automatically captures one photo
+                  per angle. To estimate head pose, live frames and selected photos are sent to
+                  this panel’s server. Live frames are not saved.
                 </small>
                 <div
                   className="source-picker"
                   role="group"
-                  aria-label="روش افزودن تصویر"
+                  aria-label="Photo source"
                 >
                   {(
                     [
-                      ["upload", "آپلود عکس"],
-                      ["webcam", "وب‌کم"],
-                      ["rtsp", "دوربین ثبت‌شده"],
+                      ["upload", "Upload photos"],
+                      ["webcam", "Webcam"],
+                      ["rtsp", "Registered camera"],
                     ] as const
                   ).map(([id, title]) => (
                     <button
@@ -303,7 +304,7 @@ export function Directory({
                 </div>
                 {source === "upload" && (
                   <input
-                    aria-label="انتخاب عکس‌های فرد"
+                    aria-label="Select profile photos"
                     type="file"
                     multiple
                     accept="image/jpeg,image/png,image/webp"
@@ -319,7 +320,7 @@ export function Directory({
                   (networkCamera ? (
                     <>
                       <label>
-                        دوربین تحت شبکه
+                        Network camera
                         <select
                           value={networkCamera.id}
                           onChange={(e) => {
@@ -342,22 +343,22 @@ export function Directory({
                     </>
                   ) : (
                     <p role="status">
-                      دوربین تحت شبکه فعالی در فهرست نیست. از بخش دوربین‌ها یک
-                      دوربین اضافه یا فعال کنید.
+                      No active network cameras found. Go to Cameras to
+                      add or enable a camera.
                     </p>
                   ))}
               </>
             ) : (
               <p role="status">
-                ۶ عکس انتخاب شد. برای جایگزینی، یکی از عکس‌ها را حذف کنید.
+                Six photos selected. Remove a photo to replace it.
               </p>
             )}
             {webcam && (
               <div className="pose-progress">
                 <strong>
                   {remaining.length
-                    ? "جهت‌های باقی‌مانده"
-                    : "هر پنج جهت ثبت شد"}
+                    ? "Remaining angles"
+                    : "All five angles captured"}
                 </strong>
                 {Object.entries(directions).map(([key, title]) => {
                   const done = !remaining.includes(key);
@@ -374,31 +375,31 @@ export function Directory({
                 })}
                 <div role="status">
                   {!remaining.length
-                    ? "عکس‌ها آماده‌اند. آن‌ها را بررسی کنید و «ذخیره فرد» را بزنید."
+                    ? "Photos ready. Review them and select “Save person” to continue."
                     : !capturing
-                      ? "برای ثبت زاویه‌های دیگر، یک عکس را حذف کنید."
+                      ? "Remove a photo to capture another angle."
                       : live?.direction === "unavailable"
-                        ? "تشخیص جهت در دسترس نیست. در حال تلاش مجدد…"
+                        ? "Pose detection unavailable. Retrying…"
                         : live?.direction === "multiple"
-                          ? "فقط یک نفر جلوی دوربین باشد."
+                          ? "Only one person should be in view."
                           : live && captureCandidate(live, remaining)
-                            ? "کمی در همین حالت بمانید…"
+                            ? "Hold still for a moment…"
                             : live && remaining.includes(live.direction)
                               ? (live.y ?? 1) <= 0.01
-                                ? "صورت را کمی پایین‌تر در کادر قرار دهید تا بالای سر فضای خالی باشد."
-                                : "صورت را در مرکز کادر بگیرید تا کامل و واضح دیده شود."
+                                ? "Move down slightly to leave space above your head."
+                                : "Center your entire face in the frame."
                               : remaining[0] === "up"
-                                ? "روبه‌روی دوربین بمانید، چانه را کمی بالا بیاورید و یک ثانیه مکث کنید."
+                                ? "Face the camera, lift your chin slightly and hold for one second."
                                 : (live &&
                                   covered.has(live.direction) &&
                                   live.direction in directions
-                                    ? "این جهت ثبت شده. "
+                                    ? "Angle captured. "
                                     : "") +
-                                  "آرام سر را حرکت دهید و در هر جهت یک لحظه مکث کنید. جهت پیشنهادی «" +
+                                  "Turn your head slowly and pause at each angle. Suggested angle “" +
                                   directions[
                                     remaining[0] as keyof typeof directions
                                   ] +
-                                  "»"}
+                                  "”"}
                 </div>
               </div>
             )}
@@ -406,7 +407,7 @@ export function Directory({
               {capturing && <Webcam onPlayer={setPlayer} pose={live} />}
               {webcam && !draft.photos.length && (
                 <div className="empty-photos">
-                  عکس‌های ثبت‌شده اینجا نمایش داده می‌شوند.
+                  Captured photos appear here.
                 </div>
               )}
               {draft.photos.length > 0 && (
@@ -415,10 +416,10 @@ export function Directory({
                     const status = describePhoto(src, savedPhotos, statuses);
                     return (
                       <div key={i}>
-                        <img src={src} alt={`تصویر ${i + 1}`} />
+                        <img src={src} alt={`Image ${i + 1}`} />
                         {webcam && (
                           <b className="photo-direction">
-                            {labels[results.get(src)!] ?? "بررسی جهت…"}
+                            {labels[results.get(src)!] ?? "Check angle…"}
                           </b>
                         )}
                         <span className="photo-state" data-state={status.state}>
@@ -426,7 +427,7 @@ export function Directory({
                         </span>
                         <button
                           className="ghost"
-                          aria-label={`حذف تصویر ${i + 1}`}
+                          aria-label={`Remove photo ${i + 1}`}
                           onClick={() => {
                             set({
                               ...draft,
@@ -435,7 +436,7 @@ export function Directory({
                             notify("");
                           }}
                         >
-                          حذف
+                          Delete
                         </button>
                       </div>
                     );
@@ -455,7 +456,7 @@ export function Directory({
                       className="ghost"
                       onClick={() => setSavedPhotos([...savedPhotos])}
                     >
-                      بررسی مجدد
+                      Recheck
                     </button>
                   </p>
                 )}
@@ -464,30 +465,30 @@ export function Directory({
           </div>
           <footer>
             <button disabled={!draft.name.trim()} onClick={() => save()}>
-              ذخیره فرد
+              Save person
             </button>
             {selected && (
               <button className="ghost" onClick={() => save(true)}>
-                حذف فرد
+                Delete person
               </button>
             )}
-            <span role="status">{busy ? "در حال پردازش…" : message}</span>
+            <span role="status">{busy ? "Processing…" : message}</span>
           </footer>
           <hr />
-          <h3>مدیریت گروه‌ها</h3>
-          <button onClick={() => group()}>＋ گروه جدید</button>
+          <h3>Manage groups</h3>
+          <button onClick={() => group()}>＋ New group</button>
           {data.groups.map((g) => (
             <div key={g[0]} className="row">
               <strong>{g[2]}</strong>
               <button className="ghost" onClick={() => group(g)}>
-                تغییر نام
+                Rename
               </button>
               <button
                 className="ghost"
                 disabled={data.people.some((p) => p[3] === g[0])}
                 onClick={() => group(g, true)}
               >
-                حذف گروه
+                Delete group
               </button>
             </div>
           ))}

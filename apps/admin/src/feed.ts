@@ -22,7 +22,7 @@ export async function follow(
       const message =
         e instanceof ApiError && [403, 429].includes(status)
           ? e.message
-          : "تصویر دریافت نشد.";
+          : "No image received.";
       failed(message, seconds);
       if (!seconds) return;
       await new Promise<void>((resolve) => {

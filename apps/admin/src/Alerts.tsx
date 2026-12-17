@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { request } from "./api.ts";
 import { notices } from "./alertModel.ts";
-const date = new Intl.DateTimeFormat("fa-IR", {
+const date = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Tehran",
   dateStyle: "short",
   timeStyle: "medium",
@@ -21,7 +21,7 @@ export function Alerts({ user }: { user: number }) {
     announce(
       added.length === 1
         ? added[0].title
-        : added.length.toLocaleString("fa-IR") + " هشدار جدید",
+        : added.length.toLocaleString("en-US") + " new alerts",
     );
     const timer = window.setTimeout(() => announce(""), 8000);
     return () => {
@@ -88,8 +88,8 @@ export function Alerts({ user }: { user: number }) {
     <>
       <button
         className="ghost bell"
-        aria-label={"هشدارها، " + unread + " خوانده‌نشده"}
-        title="هشدارها"
+        aria-label={"Alerts, " + unread + " unread"}
+        title="Alerts"
         onClick={() => {
           dialog.current?.showModal();
           reload((n) => n + 1);
@@ -108,7 +108,7 @@ export function Alerts({ user }: { user: number }) {
 
         <span aria-live="polite">
           {unread > 0 && (
-            <b className="alert-count">{unread.toLocaleString("fa-IR")}</b>
+            <b className="alert-count">{unread.toLocaleString("en-US")}</b>
           )}
           {(error || !!data?.stale.length) && " ⚠"}
         </span>
@@ -122,42 +122,48 @@ export function Alerts({ user }: { user: number }) {
             dialog.current?.showModal();
           }}
         >
-          {toast} · مشاهده
+          {toast} · View
         </button>
       )}
-      <dialog className="alert-panel" ref={dialog} aria-label="مرکز هشدارها">
+      <dialog className="alert-panel" ref={dialog} aria-label="Alert center">
         <div className="row">
-          <h2>مرکز هشدارها</h2>
-          <button onClick={() => dialog.current?.close()}>بستن</button>
+          <h2>Alert center</h2>
+          <button onClick={() => dialog.current?.close()}>Close</button>
         </div>
-        <p>شیفت‌های امروز و دو روز قبل · به‌روزرسانی هر ۳۰ ثانیه</p>
+        <p>Shifts for today and the past two days · Updates every 30 seconds</p>
         {error && (
           <p role="alert">
-            دریافت هشدارها ناموفق بود. اطلاعات ممکن است قدیمی باشد.
+            Could not load alerts. Information may be out of date.
           </p>
         )}
-        {warning && <p>وضعیت خواندن فقط تا بسته شدن صفحه حفظ می‌شود.</p>}
+        {warning && <p>Read status resets when you close the page.</p>}
         {!!data?.stale.length && (
           <p role="status">
-            برای {data.stale.join("، ")} نتیجهٔ پایش تازه نداریم. اجرای{" "}
-            <bdi>./omni monitor</bdi> و اتصال را بررسی کنید.
+            For {data.stale.join(", ")} no recent monitoring results are available. Check{" "}
+            <bdi>./omni monitor</bdi> and the connection.
           </p>
         )}
-        {data?.limited && <p>فقط ۵۰۰ هشدار اخیر شیفت نمایش داده می‌شود.</p>}
+        {data?.hasCameras && (
+          <p>Scene alerts show the last 200 changes in 24 hours. Positions are measured
+            from the left and top of the image.</p>
+        )}
+        {data?.limited && <p>Only the last 500 shift alerts are shown.</p>}
         <div className="row">
           <select
-            aria-label="فیلتر هشدارها"
+            aria-label="Filter alerts"
             value={filter}
             onChange={(e) => pick(e.target.value)}
           >
-            <option value="all">همه</option>
-            <option value="unread">خوانده‌نشده</option>
-            <option value="late">تأخیر</option>
-            <option value="absent">غیبت احتمالی</option>
+            <option value="all">All</option>
+            <option value="unread">Unread</option>
+            <option value="late">Late arrival</option>
+            <option value="absent">Possible absence</option>
             {data?.hasCameras && (
               <>
-                <option value="offline">قطع تصویر</option>
-                <option value="unknown">بدون تطبیق</option>
+                <option value="person">People detected</option>
+                <option value="object">Object changes</option>
+                <option value="offline">Feed offline</option>
+                <option value="unknown">Unmatched</option>
               </>
             )}
           </select>
@@ -165,11 +171,11 @@ export function Alerts({ user }: { user: number }) {
             disabled={!visible.some((x) => !seen.has(x.key))}
             onClick={() => read(visible.map((x) => x.key))}
           >
-            خواندم ({visible.length.toLocaleString("fa-IR")})
+            Mark as read ({visible.length.toLocaleString("en-US")})
           </button>
         </div>
-        {!data && !error && <p>در حال بررسی…</p>}
-        {data && !visible.length && <p>هشداری در این فهرست نیست.</p>}
+        {!data && !error && <p>Checking…</p>}
+        {data && !visible.length && <p>No alerts here.</p>}
         {visible.map((x) => (
           <article key={x.key} data-kind={x.kind} data-read={seen.has(x.key)}>
             <div>
@@ -178,7 +184,7 @@ export function Alerts({ user }: { user: number }) {
               <time>{date.format(x.time)}</time>
             </div>
             {!seen.has(x.key) && (
-              <button onClick={() => read([x.key])}>خواندم</button>
+              <button onClick={() => read([x.key])}>Mark as read</button>
             )}
           </article>
         ))}

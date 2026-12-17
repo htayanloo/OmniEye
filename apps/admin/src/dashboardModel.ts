@@ -5,6 +5,8 @@ export type LiveCamera = [
   name: string,
   role: string,
   stream: string,
+  engines?: import("./engines.ts").Engines,
+  hasDesks?: boolean,
 ];
 export type DashboardData = { limit: number; cameras: LiveCamera[] };
 
@@ -20,16 +22,16 @@ export function cameraPage(data: DashboardData, requested: number, layout = 4) {
 }
 
 export function faceSummary(result: FaceTest) {
-  if (!result.faces.length) return "چهره‌ای دیده نشد";
-  if (!result.gallery) return "عکسی برای تطبیق آماده نیست";
+  if (!result.faces.length) return "No face detected";
+  if (!result.gallery) return "No photos ready for matching";
   return (
     result.faces
       .map((f) =>
         f.name && f.score !== null
           ? f.name + " (" + f.score.toFixed(2) + ")"
-          : "ناشناس",
+          : "Unknown",
       )
-      .join("، ") + (result.truncated ? " …" : "")
+      .join(", ") + (result.truncated ? " …" : "")
   );
 }
 
@@ -52,7 +54,7 @@ export function cycleMatches(
       try {
         text = await recognize(camera, controller.signal);
       } catch {
-        text = "تشخیص در دسترس نیست";
+        text = "Recognition unavailable";
       }
       if (!controller.signal.aborted && online(id)) show(id, text);
       break;
@@ -73,6 +75,7 @@ export type Sighting = {
   source: string;
   at: number;
   photo: string;
+  track?: string;
   person: number | null;
   name: string | null;
   score: number | null;
@@ -94,6 +97,7 @@ export function sightings(
             source,
             at,
             photo: f.portrait,
+            track: f.track,
             person: f.id,
             name: f.name,
             score: f.score,
@@ -106,7 +110,12 @@ export function sightings(
 export function recentFaces(previous: Sighting[], batch: Sighting[]) {
   // Refresh a continuing match in place of flooding the list with the same person.
   return [
-    ...batch,
+    ...batch.filter((next) =>
+      !next.track || !previous.some((old) =>
+        old.camera === next.camera && old.revision === next.revision &&
+        old.track === next.track
+      ),
+    ),
     ...previous.filter(
       (old) =>
         !batch.some(

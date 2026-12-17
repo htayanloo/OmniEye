@@ -38,10 +38,10 @@ test("prepare two photos, reject duplicates and cap the batch without changing e
   );
   const result = await appendPhotos([], files);
   assert.deepEqual(result, ["one", "two"]);
-  await assert.rejects(appendPhotos(result, files), /تکراری/);
+  await assert.rejects(appendPhotos(result, files), /Duplicate/);
   await assert.rejects(
     appendPhotos(result, [...files, ...files, ...files]),
-    /۶/,
+    /six/,
   );
   await assert.rejects(appendPhotos(result, [new File([], "bad")]), /JPEG/);
   assert.deepEqual(result, ["one", "two"]);
@@ -93,16 +93,16 @@ test("six uploads or a mix of webcam, RTSP and files share the same limit", asyn
     "data:image/jpeg;base64,webcam",
     "data:image/jpeg;base64,network",
   ]);
-  await assert.rejects(appendPhotos(two, [local]), /تکراری/);
+  await assert.rejects(appendPhotos(two, [local]), /Duplicate/);
   const full = await appendPhotos(two, files.slice(0, 4));
   assert.equal(full.length, 6);
-  await assert.rejects(appendPhotos(full, [files[4]]), /۶/);
+  await assert.rejects(appendPhotos(full, [files[4]]), /six/);
   const swapped = await appendPhotos(full.slice(1), [local]);
   assert.equal(swapped[5], one[0]);
   assert.equal(full[0], one[0]);
   await assert.rejects(
     appendPhotos([], [{ videoWidth: 0, videoHeight: 0 } as HTMLVideoElement]),
-    /دریافت/,
+    /received/,
   );
 });
 

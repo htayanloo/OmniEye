@@ -1,10 +1,10 @@
 export const kinds = {
-  leave: "مرخصی",
-  mission: "مأموریت",
-  holiday: "تعطیل رسمی",
-  add: "تردد جاافتاده",
-  replace: "اصلاح ساعت یا نوع",
-  exclude: "حذف از محاسبه",
+  leave: "Leave",
+  mission: "Business trip",
+  holiday: "Public holiday",
+  add: "Missing event",
+  replace: "Correct time or type",
+  exclude: "Exclude from calculations",
 };
 export type Kind = keyof typeof kinds;
 export const calendarKind = (kind: Kind) =>
@@ -25,12 +25,12 @@ export function changePayload(
   const [hours, minutes, seconds = 0] = time.split(":").map(Number);
   const at = hours * 3600 + minutes * 60 + seconds;
   if (!start || (calendarKind(kind) && (!end || end < start)))
-    throw Error("بازه تاریخ را بررسی کنید.");
-  if (kind !== "holiday" && !person) throw Error("فرد را انتخاب کنید.");
-  if (needsOriginal(kind) && !event) throw Error("رویداد اصلی را انتخاب کنید.");
+    throw Error("Check the date range.");
+  if (kind !== "holiday" && !person) throw Error("Select a person.");
+  if (needsOriginal(kind) && !event) throw Error("Select the original event.");
   if (needsTime(kind) && (!Number.isInteger(at) || at < 0 || at >= 86400))
-    throw Error("ساعت را بررسی کنید.");
-  if (!reason.trim()) throw Error("دلیل یا عنوان را وارد کنید.");
+    throw Error("Check the time.");
+  if (!reason.trim()) throw Error("Enter a reason or title.");
   return {
     kind,
     start,

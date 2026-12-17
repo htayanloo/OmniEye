@@ -27,40 +27,48 @@ export async function request(
       window.dispatchEvent(new Event("omnieye-signed-out"));
     throw Error(
       path === "session"
-        ? "کلید نامعتبر یا حساب غیرفعال است."
-        : "دوباره وارد شوید.",
+        ? "Invalid key or inactive account."
+        : "Sign in again.",
     );
   }
+  if(path==="building/layout" && response.status===422)
+    throw Error("A camera would lose its position. Move it before removing this area.");
+  if(path==="building/layout" && response.status===409)
+    throw Error("Another administrator changed the maps. Cancel to reload the latest version.");
+  if (response.status === 409 && path === "building")
+    throw Error("The camera or position changed. Cancel and select it again.");
+  if (response.status === 409 && path === "cameras/engines")
+    throw Error("A camera changed. No settings were saved. Refresh the camera list and try again.");
   if (response.status === 409 && path.startsWith("users"))
-    throw Error("نام تکراری است یا حساب تغییر کرده است. فهرست را تازه کنید.");
+    throw Error("Duplicate name or account changed. Refresh the list.");
   if (response.status === 409 && path.startsWith("adjustments"))
     throw Error(
-      "رکورد تکراری یا تغییر هم‌زمان است. سوابق را تازه کنید. هیچ روزی از این درخواست ثبت نشد.",
+      "Duplicate record or concurrent change. Refresh the history. No dates from this request were saved.",
     );
   if (response.status === 409 && path.startsWith("shifts"))
     throw Error(
-      "برنامه با شیفت قبلی تداخل دارد یا اطلاعات تغییر کرده است. برنامه‌ها را بررسی کنید.",
+      "Overlapping shifts or schedule changed. Review the schedules.",
     );
   if (response.status === 409)
     if (/^(groups|people)/.test(path))
       throw Error(
-        "نام گروه تکراری است، گروه عضو دارد یا اطلاعات تغییر کرده است. فهرست را تازه کنید.",
+        "Group name already exists, group is not empty or data changed. Refresh the list.",
       );
     else
       throw Error(
-        "نشانی تکراری است یا داده تغییر کرده. صفحه را دوباره بارگذاری کنید.",
+        "Duplicate address or data changed. Reload the page.",
       );
   if (response.status === 403)
     throw new ApiError(
       403,
-      "دسترسی مجاز نیست. وضعیت دوربین و نشانی ذخیره‌شده را بررسی کنید.",
+      "Access denied. Check the camera status and saved address.",
     );
   if (response.status === 429)
     throw new ApiError(
       429,
       path === "webcam/test"
-        ? "یک آزمایش در حال اجراست. کمی بعد دوباره تلاش کنید."
-        : "ظرفیت پیش‌نمایش تکمیل است.",
+        ? "A test is already running. Try again shortly."
+        : "Preview capacity reached.",
     );
   if (
     path === "rtsp/check" ||
@@ -70,7 +78,7 @@ export async function request(
     if (response.status === 424)
       throw new ApiError(
         424,
-        "دوربین اتصال به پورت RTSP را نپذیرفت. پورت پخش و فعال بودن RTSP را بررسی کنید.",
+        "Camera refused the connection to the RTSP port. Check the streaming port and make sure RTSP is enabled.",
       );
     if (
       response.status === 404 &&
@@ -78,27 +86,27 @@ export async function request(
     )
       throw new ApiError(
         404,
-        "مسیر پخش پیدا نشد. کانال و مسیر RTSP دوربین را بررسی کنید.",
+        "Stream path not found. Check the channel and RTSP path on the camera.",
       );
     if (response.status === 422)
-      throw new ApiError(422, "نام کاربری و رمز دوربین را بررسی کنید.");
+      throw new ApiError(422, "Check the camera username and password.");
     if (response.status === 504)
       throw new ApiError(
         504,
-        "مهلت دریافت تصویر تمام شد. اتصال و پورت را بررسی کنید.",
+        "Image request timed out. Check the connection and port.",
       );
     if (response.status === 502)
       throw new ApiError(
         502,
-        "تصویر دریافت نشد. نشانی مسیر پخش و اتصال دوربین را بررسی کنید.",
+        "No image received. Check the stream address and camera connection.",
       );
     if (response.status === 400)
-      throw new ApiError(400, "نشانی یا اطلاعات دوربین معتبر نیست.");
+      throw new ApiError(400, "Invalid camera address or details.");
   }
   if (!response.ok)
     throw new ApiError(
       response.status,
-      "درخواست ناموفق بود (" + response.status + ")",
+      "Request failed (" + response.status + ")",
     );
   return response;
 }
@@ -136,6 +144,14 @@ export async function preview(stream: string, signal: AbortSignal) {
 }
 
 export type FaceTest = {
+  objects?: Array<{
+    label: string;
+    score: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>;
   gallery: number;
   truncated: boolean;
   faces: Array<{
@@ -147,6 +163,7 @@ export type FaceTest = {
     name: string | null;
     score: number | null;
     portrait?: string;
+    track?: string;
   }>;
 };
 

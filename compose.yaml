@@ -28,7 +28,9 @@ services:
     environment:
       DATABASE_URL: postgres://omnieye:${DB_PASSWORD}@db/omnieye
       LEGACY_CAMERA_HOSTS: ${CAMERA_HOSTS:-}
+      OMNI_SERVER_IPS: ${OMNI_SERVER_IPS:-${OMNI_LOCAL_IPS:-}}
       MATCH_THRESHOLD: ${MATCH_THRESHOLD:-0.55}
+      SFACE_BACKEND: ${SFACE_BACKEND:-opencv}
       OMNIEYE_WORKERS: ${OMNIEYE_WORKERS:-1}
       PANEL_HOSTS: ${PANEL_HOSTS:-}
       PREVIEW_LIMIT: ${PREVIEW_LIMIT:-auto}
@@ -71,6 +73,9 @@ services:
       ADMIN_KEY: ${ADMIN_KEY:?Run ./omni setup}
       OMNIEYE_WORKERS: ${OMNIEYE_WORKERS:-1}
       MATCH_THRESHOLD: ${MATCH_THRESHOLD:-0.55}
+      SFACE_BACKEND: ${SFACE_BACKEND:-opencv}
+      MONITOR_WORKERS: ${MONITOR_WORKERS:-3}
+    tmpfs: ["/tmp:size=64m"]
     command: ["python", "-u", "monitor.py"]
   vision:
     profiles: [tools]

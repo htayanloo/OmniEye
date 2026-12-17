@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Icon } from "./Icon.tsx";
 import type { Sighting } from "./dashboardModel.ts";
-const clock = new Intl.DateTimeFormat("fa-IR", {
+const clock = new Intl.DateTimeFormat("en-GB", {
   timeStyle: "medium",
   timeZone: "Asia/Tehran",
 });
@@ -20,13 +20,13 @@ export function FaceRail({
       filter === 0 || (filter === 1 ? x.person !== null : x.person === null),
   );
   return (
-    <aside className="face-rail" aria-label="آخرین چهره‌ها">
+    <aside className="face-rail" aria-label="Latest faces">
       <h3>
         <Icon name="people" />
-        آخرین چهره‌ها<em>{rows.length.toLocaleString("fa-IR")}</em>
+        Latest faces<em>{rows.length.toLocaleString("en-US")}</em>
       </h3>
       <div className="source-picker">
-        {["همه", "شناسایی‌شده", "بدون تطبیق"].map((label, i) => (
+        {["All", "Recognized", "Unmatched"].map((label, i) => (
           <button key={i} aria-pressed={i === filter} onClick={() => pick(i)}>
             {label}
           </button>
@@ -37,30 +37,30 @@ export function FaceRail({
           <div className="empty-list">
             <Icon name="people" />
             {rows.length
-              ? "موردی در این فیلتر نیست"
+              ? "No matching results"
               : active
-                ? "در انتظار ثبت چهره…"
-                : "برای دیدن چهره‌ها، پخش و تشخیص را فعال کنید."}
+                ? "Waiting for faces…"
+                : "Enable playback and recognition to see faces."}
           </div>
         )}
         {visible.map((x) => (
           <article key={x.key}>
             <img
               src={x.photo}
-              alt={"چهره در " + x.source}
+              alt={"faces in " + x.source}
               width={72}
               height={72}
             />
             <div>
               <strong>
-                {x.name ?? (x.gallery ? "ناشناس" : "تطبیق ممکن نیست")}
+                {x.name ?? (x.gallery ? "Unknown" : "Matching unavailable")}
               </strong>
               <div className="match-state" data-known={x.person !== null}>
                 {x.person !== null && x.score !== null
-                  ? "شناسایی‌شده · شباهت " + x.score.toFixed(2)
+                  ? "Recognized · Similarity " + x.score.toFixed(2)
                   : x.gallery
-                    ? "شناسایی نشد"
-                    : "عکس مرجع آماده نیست"}
+                    ? "Unrecognized"
+                    : "No reference photo ready"}
               </div>
               <div className="face-source">
                 <span>{x.source}</span>
@@ -74,7 +74,7 @@ export function FaceRail({
       </div>
       {rows.length > 0 && (
         <button className="ghost" onClick={clear}>
-          پاک کردن فهرست
+          Clear list
         </button>
       )}
     </aside>

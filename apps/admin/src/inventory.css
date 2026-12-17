@@ -9,11 +9,11 @@
 }
 .workspace > .panel-rail {
   transition: width 0.2s ease;
-  box-shadow: -8px 0 32px #0002;
+  box-shadow: 8px 0 32px #0002;
   background: linear-gradient(185deg, #101923 0%, #0b1119 60%);
 }
 .workspace > .panel-rail .brand {
-  flex-direction: row-reverse;
+  flex-direction: row;
   width: 100%;
   font-size: 23px;
   border-bottom: 1px solid var(--stroke);
@@ -26,7 +26,7 @@
 }
 .panel-rail button[aria-current="page"] {
   box-shadow:
-    inset -3px 0 var(--primary),
+    inset 3px 0 var(--primary),
     0 4px 18px #00d4aa10;
 }
 .panel-rail nav button:nth-child(4),
@@ -274,7 +274,7 @@
   table-layout: fixed;
   border-spacing: 0;
   border-collapse: separate;
-  text-align: right;
+  text-align: start;
   font-size: 13px;
 }
 .inventory-body th,

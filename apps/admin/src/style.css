@@ -31,7 +31,7 @@
   --warning-text: #efba74;
   --alert-text: #fa8b88;
   font:
-    14px/1.85 "Vazir",
+    14px/1.65 system-ui, "Vazir",
     "Noto Sans Arabic UI",
     "Segoe UI",
     Tahoma,
@@ -560,7 +560,7 @@ p.login {
 }
 .events th,
 .events td {
-  text-align: right;
+  text-align: start;
   padding: 10px;
   border-bottom: 1px solid var(--line);
 }
@@ -783,7 +783,7 @@ p.login {
 }
 .toggle input:checked::after {
   background: var(--background);
-  transform: translateX(-19px);
+  transform: translateX(19px);
 }
 aside em[data-disabled="true"] {
   color: var(--warning-text);
@@ -848,7 +848,7 @@ aside em[data-disabled="true"] {
   border-color: currentColor;
 }
 .face-box bdi {
-  direction: rtl;
+  direction: ltr;
   display: block;
   width: max-content;
   max-width: 180px;
@@ -1172,7 +1172,7 @@ footer .ghost:hover:not(:disabled) {
 }
 .report-totals strong {
   display: block;
-  text-align: right;
+  text-align: start;
   font-size: 20px;
   color: var(--primary);
 }
@@ -1773,4 +1773,18 @@ header .alert-toast {
   border-radius: 6px;
   line-height: 1.55;
   font-size: 12px;
+}
+
+.preview .frame {
+  margin: 0;
+}
+.preview .frame img,
+.webcam .frame video:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+}
+.preview .frame + figcaption {
+  position: static;
 }

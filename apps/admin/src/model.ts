@@ -1,4 +1,15 @@
 export type Point = { x: number; y: number };
+export function framePoint(
+  bounds: { left: number; top: number; width: number; height: number },
+  clientX: number,
+  clientY: number,
+): Point {
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  return {
+    x: clamp((clientX - bounds.left) / bounds.width),
+    y: clamp((clientY - bounds.top) / bounds.height),
+  };
+}
 export function rectangle(a: Point, b: Point) {
   const width = Math.abs(a.x - b.x),
     height = Math.abs(a.y - b.y);
@@ -26,6 +37,7 @@ export function validStream(value: string) {
 }
 export type Zone = NonNullable<ReturnType<typeof rectangle>> & { name: string };
 export type Camera = {
+  engines?: import("./engines.ts").Engines;
   kind: "rtsp" | "webcam";
   enabled: boolean;
   id?: number;
@@ -35,6 +47,7 @@ export type Camera = {
   username?: string;
   role: string;
   zones: Zone[];
+  desks?: import("./deskModel.ts").Desk[];
   image: string;
 };
 

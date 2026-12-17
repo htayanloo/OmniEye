@@ -8,6 +8,10 @@
 !apps/*/Cargo.*
 !apps/admin/*.json
 !apps/admin/index.html
+!apps/admin/console.html
+!apps/admin/vite.config.js
+!apps/admin/public/landing/
+!apps/admin/public/landing/**
 !apps/admin/standalone.mjs
 !apps/admin/tests/
 !apps/admin/tests/**

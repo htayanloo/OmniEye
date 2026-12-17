@@ -1,3 +1,4 @@
+import { roleLabel } from "./roleLabel.ts";
 import { Adjustments } from "./Adjustments.tsx";
 import { Shifts } from "./Shifts.tsx";
 import { Reports } from "./Reports.tsx";
@@ -15,7 +16,7 @@ type EventRow = [
   zone: string,
   similarity: number,
 ];
-const date = new Intl.DateTimeFormat("fa-IR", {
+const date = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Tehran",
   dateStyle: "short",
   timeStyle: "medium",
@@ -26,13 +27,13 @@ export function Events({ viewer = false }: { viewer?: boolean } = {}) {
   return (
     <main className="events">
       <section>
-        <div className="source-picker" role="group" aria-label="نمایش تردد">
+        <div className="source-picker" role="group" aria-label="View attendance">
           {[
-            "رویدادهای اخیر",
-            "گزارش تردد",
-            "برنامه شیفت‌ها",
-            "گزارش شیفت",
-            "تقویم و اصلاحات",
+            "Recent events",
+            "Attendance report",
+            "Shift schedules",
+            "Shift report",
+            "Calendar and adjustments",
           ].map((label, i) =>
             viewer && (i === 2 || i === 4) ? null : (
               <button
@@ -60,7 +61,7 @@ export function Events({ viewer = false }: { viewer?: boolean } = {}) {
 }
 function Recent() {
   const [rows, setRows] = useState<EventRow[]>([]);
-  const [message, notify] = useState("در حال دریافت…");
+  const [message, notify] = useState("Loading…");
   const [reload, refresh] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -75,12 +76,12 @@ function Recent() {
         const data = await response.json();
         if (!controller.signal.aborted) {
           setRows(data);
-          notify(data.length ? "" : "هنوز رویدادی ثبت نشده است.");
+          notify(data.length ? "" : "No events yet.");
         }
       } catch {
         if (!controller.signal.aborted)
           notify(
-            "دریافت رویدادها انجام نشد. اطلاعات نمایش‌داده‌شده ممکن است قدیمی باشد.",
+            "Could not load events. Displayed information may be out of date.",
           );
       }
     }
@@ -92,23 +93,23 @@ function Recent() {
       <div className="row">
         <h2>
           <Icon name="events" />
-          ۱۰۰ رویداد اصلی دوربین
+          Last 100 original camera events
         </h2>
         <button onClick={() => refresh((n) => n + 1)}>
           <Icon name="refresh" />
-          تازه‌سازی
+          Refresh
         </button>
       </div>
       <p>
-        نقش دوربین نوع رویداد را تعیین می‌کند. امتیاز شباهت احتمال صحت شناسایی
-        نیست.
+        Camera role determines the event type. The similarity score is
+        not a probability.
       </p>
       <div role="status">{message}</div>
       {rows.length > 0 && (
         <table>
           <thead>
             <tr>
-              {["زمان تهران", "فرد", "دوربین", "نوع", "زون", "شباهت"].map(
+              {["Tehran time", "Person", "Camera", "Type", "Zone", "Similarity"].map(
                 (title) => (
                   <th key={title}>{title}</th>
                 ),
@@ -124,9 +125,9 @@ function Recent() {
                 </td>
                 <td>{camera}</td>
                 <td>
-                  <em data-role={role}>{role}</em>
+                  <em data-role={role}>{roleLabel(role)}</em>
                 </td>
-                <td>{zone || "کل تصویر"}</td>
+                <td>{zone || "Full image"}</td>
                 <td dir="ltr">{score.toFixed(3)}</td>
               </tr>
             ))}

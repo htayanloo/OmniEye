@@ -92,8 +92,8 @@ test("exceptions replace absence and flag conflicting activity once per shift", 
   assert.equal(result.review, 1);
   assert.equal(result.elapsed, 0);
   assert.deepEqual(result.exceptions, { leave: 1, mission: 1, holiday: 1 });
-  assert.match(String(result.daily.rows[2].at(-1)), /نیاز به بررسی/);
-  assert.equal(result.details.rows[0].at(-1), "مرخصی");
+  assert.match(String(result.daily.rows[2].at(-1)), /Needs review/);
+  assert.equal(result.details.rows[0].at(-1), "Leave");
 });
 test("manual events have no fabricated recognition score", () => {
   const result = summarize([
@@ -112,4 +112,8 @@ test("manual events have no fabricated recognition score", () => {
   ]);
   assert.equal(result.elapsed, 3600000);
   assert.equal(result.details.rows[0].at(-1), "—");
+  assert.deepEqual(result.details.rows.map(row => row.slice(5, 7)), [
+    ["Manual entry", "Entry"],
+    ["Manual correction", "Exit"],
+  ]);
 });

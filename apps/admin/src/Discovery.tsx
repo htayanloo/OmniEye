@@ -1,3 +1,4 @@
+import { roleLabel } from "./roleLabel.ts";
 import { ConnectionStatus, ConnectionSummary } from "./ConnectionStatus.tsx";
 import { CameraLogins, type CameraAccount } from "./CameraLogins.tsx";
 import { useEffect, useRef, useState } from "react";
@@ -23,12 +24,12 @@ import { type Camera } from "./model.ts";
 
 function problem(e: unknown) {
   if (e instanceof ApiError && e.status === 504)
-    return "مهلت پاسخ ONVIF تمام شد. مسیر مستقیم RTSP را بررسی کنید.";
+    return "Request for ONVIF timed out. Check the direct RTSP stream path.";
   if (e instanceof ApiError && e.status === 502)
-    return "سرویس ONVIF پاسخی نداد. مسیر مستقیم RTSP را بررسی کنید.";
+    return "The ONVIF service did not respond. Check the direct RTSP stream path.";
   return e instanceof ApiError && e.status === 429
-    ? "جست‌وجوی دیگری در حال اجراست. کمی بعد دوباره تلاش کنید."
-    : "ارتباط با سرویس جست‌وجو برقرار نشد.";
+    ? "Another search is running. Try again shortly."
+    : "Could not connect to the discovery service.";
 }
 
 export function DiscoverRange({
@@ -147,11 +148,11 @@ export function DiscoverRange({
     if (controller.signal.aborted) return;
     run(false);
     tell(
-      (stopAfter.current ? "متوقف شد · " : "") +
-        result.added.toLocaleString("fa") +
-        " ثبت شد · " +
-        result.failed.toLocaleString("fa") +
-        " ناموفق",
+      (stopAfter.current ? "Stopped · " : "") +
+        result.added.toLocaleString("en-US") +
+        " Added · " +
+        result.failed.toLocaleString("en-US") +
+        " Failed",
     );
   }
   useEffect(() => () => pending.current?.abort(), []);
@@ -170,7 +171,7 @@ export function DiscoverRange({
     if (device.profile?.auth)
       status((old) => ({
         ...old,
-        [device.ip]: { state: "login", message: "ورود ONVIF لازم است." },
+        [device.ip]: { state: "login", message: "ONVIF login required." },
       }));
   }
   async function verifyDevice(
@@ -181,7 +182,7 @@ export function DiscoverRange({
     const ip = device.ip;
     status((old) => ({
       ...old,
-      [ip]: { state: "checking", message: "در حال بررسی تصویر…" },
+      [ip]: { state: "checking", message: "Checking image…" },
     }));
     const checked = await checkVideo(device, signal, login);
     if (signal.aborted) return;
@@ -192,7 +193,7 @@ export function DiscoverRange({
     const controller = new AbortController();
     pending.current = controller;
     wait(true);
-    tell("در حال بررسی تصویر…");
+    tell("Checking image…");
     const login = loginFor(device.ip);
     try {
       await verifyDevice(
@@ -202,7 +203,7 @@ export function DiscoverRange({
           ? { ...login, ip: device.ip }
           : undefined,
       );
-      if (!controller.signal.aborted) tell("بررسی تصویر انجام شد.");
+      if (!controller.signal.aborted) tell("Image checked.");
     } catch (e) {
       if (!controller.signal.aborted) tell(problem(e));
     } finally {
@@ -212,9 +213,9 @@ export function DiscoverRange({
   async function scan() {
     cancel();
     resetResults();
-    tell("در حال جست‌وجو…");
+    tell("Searching…");
     if (!localRange(first, last)) {
-      tell("بازه باید از IPهای خصوصی، به ترتیب صعودی و حداکثر ۲۵۶ نشانی باشد.");
+      tell("Use a private IP range in ascending order with up to 256 addresses.");
       return;
     }
     const controller = new AbortController();
@@ -243,19 +244,19 @@ export function DiscoverRange({
         ready.push(device);
         resolved(device);
         tell(
-          "دریافت پورت RTSP · " +
-            (++count).toLocaleString("fa") +
-            " از " +
-            devices.length.toLocaleString("fa"),
+          "Checking RTSP port · " +
+            (++count).toLocaleString("en-US") +
+            " of " +
+            devices.length.toLocaleString("en-US"),
         );
       });
       for (const [index, device] of ready.entries()) {
         if (controller.signal.aborted) return;
         tell(
-          "بررسی تصویر " +
-            (index + 1).toLocaleString("fa") +
-            " از " +
-            ready.length.toLocaleString("fa"),
+          "Check image " +
+            (index + 1).toLocaleString("en-US") +
+            " of " +
+            ready.length.toLocaleString("en-US"),
         );
         const account = accounts.find((a) => a.ip === device.ip);
         await verifyDevice(device, controller.signal, account);
@@ -263,9 +264,9 @@ export function DiscoverRange({
       if (controller.signal.aborted) return;
       tell(
         devices.length
-          ? devices.length.toLocaleString("fa") +
-              " دوربین پیدا شد. موارد موردنظر را انتخاب کنید."
-          : "دوربین ONVIF پاسخ نداد. می‌توانید IP یا نشانی پخش را در فرم افزودن دوربین وارد کنید.",
+          ? devices.length.toLocaleString("en-US") +
+              " cameras found. Select the cameras you want."
+          : "No cameras responded to ONVIF discovery. You can enter the IP or stream address in the Add camera form.",
       );
     } catch (e) {
       if (!controller.signal.aborted) tell(problem(e));
@@ -280,12 +281,12 @@ export function DiscoverRange({
         className="ghost"
         onClick={() => dialog.current?.showModal()}
       >
-        جست‌وجوی دوربین در شبکه
+        Find cameras on the network
       </button>
       <dialog
         ref={dialog}
         className="discover-dialog"
-        aria-label="جست‌وجوی دوربین در شبکه"
+        aria-label="Find cameras on the network"
         onClose={() => {
           cancel();
           credentials({});
@@ -297,15 +298,15 @@ export function DiscoverRange({
           if (running) e.preventDefault();
         }}
       >
-        <h2>جست‌وجوی دوربین‌های ONVIF</h2>
+        <h2>Find cameras using ONVIF</h2>
         <p>
-          بازهٔ IP شبکهٔ محلی خود را وارد کنید. فقط دستگاه‌هایی که به درخواست
-          شناسایی ONVIF پاسخ دهند نمایش داده می‌شوند. جست‌وجو فقط اتصال را بررسی
-          می‌کند. ثبت دوربین با انتخاب «وارد کردن» انجام می‌شود.
+          Enter the IP range of your local network. Only devices that respond to the
+          ONVIF discovery request will appear. Discovery only checks
+          connectivity. To add cameras, select “Import” after discovery.
         </p>
         <div className="discovery-fields">
           <label>
-            از IP
+            Start IP
             <input
               dir="ltr"
               placeholder="192.168.1.1"
@@ -318,7 +319,7 @@ export function DiscoverRange({
             />
           </label>
           <label>
-            تا IP
+            End IP
             <input
               dir="ltr"
               placeholder="192.168.1.254"
@@ -333,14 +334,14 @@ export function DiscoverRange({
         </div>
         <div className="discovery-fields">
           <button disabled={running} onClick={busy ? cancel : scan}>
-            {busy ? "توقف جست‌وجو" : "شروع جست‌وجو"}
+            {busy ? "Stop search" : "Start search"}
           </button>
           <button
             disabled={running}
             className="ghost"
             onClick={() => dialog.current?.close()}
           >
-            بستن
+            Close
           </button>
         </div>
         <CameraLogins
@@ -359,16 +360,16 @@ export function DiscoverRange({
               stop(true);
             }}
           >
-            توقف پس از دوربین جاری
+            Stop after current camera
           </button>
         )}
         <p role="status">
           {running
             ? stopping
-              ? "توقف پس از دوربین جاری…"
-              : "در حال ثبت دوربین‌ها · " +
-                progress.toLocaleString("fa") +
-                " مورد بررسی شد"
+              ? "Stop after current camera…"
+              : "Adding cameras · " +
+                progress.toLocaleString("en-US") +
+                " checked"
             : message}
         </p>
         {items.length > 0 && (
@@ -385,17 +386,17 @@ export function DiscoverRange({
                   disabled={disabled || !available.length}
                   onChange={() => select(all ? [] : available.map((d) => d.ip))}
                 />
-                انتخاب همه
+                Select all
               </label>
               <label>
-                نقش
+                Role
                 <select
                   value={role}
                   disabled={disabled}
                   onChange={(e) => setRole(e.target.value)}
                 >
                   {["حضور", "ورود", "خروج"].map((r) => (
-                    <option key={r}>{r}</option>
+                    <option key={r} value={r}>{roleLabel(r)}</option>
                   ))}
                 </select>
               </label>
@@ -435,16 +436,16 @@ export function DiscoverRange({
                         <small>ONVIF {device.port}</small>
                       </label>
                       <span className="port-number">
-                        پورت RTSP{" "}
+                        RTSP port{" "}
                         <bdi>
                           {displayedPort(device) ??
-                            (busy && !device.profile ? "…" : "نامشخص")}
+                            (busy && !device.profile ? "…" : "Unknown")}
                         </bdi>
                       </span>
                       {!exists && accounts.length > 0 && (
                         <select
                           className="device-account"
-                          aria-label={"حساب دوربین " + ip}
+                          aria-label={"Camera account " + ip}
                           disabled={disabled}
                           value={assigned[ip] ?? ""}
                           onChange={(e) => {
@@ -462,7 +463,7 @@ export function DiscoverRange({
                             });
                           }}
                         >
-                          <option value="">بدون حساب یا ورود دستی</option>
+                          <option value="">No account or manual login</option>
                           {accounts
                             .filter((a) => !a.ip || a.ip === ip)
                             .map((a) => (
@@ -474,13 +475,13 @@ export function DiscoverRange({
                       )}
                       <ConnectionStatus result={state} />
                       {exists && state?.state !== "added" && (
-                        <small>قبلاً ثبت شده</small>
+                        <small>Already added</small>
                       )}
                       <button
                         disabled={disabled}
                         onClick={() => void retest(device)}
                       >
-                        تست اتصال
+                        Test connection
                       </button>
                       {!exists && state?.state !== "connected" && (
                         <button
@@ -488,11 +489,11 @@ export function DiscoverRange({
                           title={
                             "RTSP · " +
                             (displayedPort(device) ?? 554) +
-                            " · کانال ۱"
+                            " · Channel 1"
                           }
                           onClick={() => void retest(dahuaDevice(device))}
                         >
-                          تست مستقیم داهوا
+                          Test Dahua directly
                         </button>
                       )}
                       <button
@@ -502,7 +503,7 @@ export function DiscoverRange({
                           choose(device);
                         }}
                       >
-                        بررسی دستی
+                        Manual check
                       </button>
                     </div>
                     {!exists && state?.state === "login" && (
@@ -510,7 +511,7 @@ export function DiscoverRange({
                         {!assigned[ip] && (
                           <>
                             <label>
-                              نام کاربری
+                              Username
                               <input
                                 dir="ltr"
                                 autoComplete="off"
@@ -522,7 +523,7 @@ export function DiscoverRange({
                               />
                             </label>
                             <label>
-                              رمز دوربین
+                              Camera password
                               <input
                                 type="password"
                                 dir="ltr"
@@ -547,14 +548,14 @@ export function DiscoverRange({
                 disabled={disabled || !chosen.length}
                 onClick={() => void add(chosen)}
               >
-                وارد کردن انتخاب‌شده‌ها ({chosen.length.toLocaleString("fa")})
+                Import selected ({chosen.length.toLocaleString("en-US")})
               </button>
               <button
                 className="ghost"
                 disabled={disabled || !available.length}
                 onClick={() => void add(available)}
               >
-                وارد کردن همه ({available.length.toLocaleString("fa")})
+                Import all ({available.length.toLocaleString("en-US")})
               </button>
             </div>
           </>
@@ -596,8 +597,8 @@ export function DiscoverIP({
         login(true);
         tell(
           auth
-            ? "ورود ONVIF موفق نبود. اطلاعات ورود و ساعت دوربین را بررسی کنید."
-            : "دوربین برای دریافت مسیر پخش، ورود ONVIF می‌خواهد.",
+            ? "ONVIF login failed. Check your credentials and the camera clock."
+            : "The camera requires ONVIF authentication to retrieve the stream path.",
         );
         return;
       }
@@ -618,12 +619,12 @@ export function DiscoverIP({
   return (
     <div className="connection-check">
       <span role="status">
-        {busy ? "در حال دریافت مسیر پخش با ONVIF…" : message}
+        {busy ? "Getting stream path via ONVIF…" : message}
       </span>
       {auth && (
         <div className="discovery-fields">
           <label>
-            نام کاربری ONVIF
+            ONVIF username
             <input
               disabled={busy}
               value={username}
@@ -633,7 +634,7 @@ export function DiscoverIP({
             />
           </label>
           <label>
-            رمز ONVIF
+            ONVIF password
             <input
               disabled={busy}
               value={password}
@@ -651,12 +652,12 @@ export function DiscoverIP({
             disabled={auth && (!username.trim() || !password)}
             onClick={lookup}
           >
-            {auth ? "ورود و دریافت مسیر" : "تلاش دوباره"}
+            {auth ? "Sign in and get stream path" : "Retry"}
           </button>
         )}
         {!busy && !auth && (
           <button className="ghost" onClick={() => login(true)}>
-            ورود ONVIF
+            ONVIF login
           </button>
         )}
         <button
@@ -666,7 +667,7 @@ export function DiscoverIP({
             select(dahuaPaths(device.ip, mediaPort));
           }}
         >
-          پخش مستقیم داهوا
+          Direct Dahua stream
         </button>
         <button
           className="ghost"
@@ -675,7 +676,7 @@ export function DiscoverIP({
             select(["rtsp://" + device.ip + ":" + (mediaPort ?? 554) + "/"]);
           }}
         >
-          امتحان مسیر پیش‌فرض و ویرایش دستی
+          Try default path and edit manually
         </button>
       </div>
     </div>

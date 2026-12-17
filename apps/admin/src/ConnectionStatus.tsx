@@ -3,12 +3,12 @@ import type { Outcome } from "./cameraImport.ts";
 import type { Device } from "./discovery.ts";
 
 const badges = {
-  connected: ["check", "متصل"],
-  added: ["check", "ثبت شد"],
-  checking: ["refresh", "در حال بررسی"],
-  login: ["lock", "نیاز به ورود"],
-  failed: ["close", "ناموفق"],
-  waiting: ["events", "در انتظار"],
+  connected: ["check", "Connected"],
+  added: ["check", "Added"],
+  checking: ["refresh", "Checking"],
+  login: ["lock", "Login required"],
+  failed: ["close", "Failed"],
+  waiting: ["events", "Pending"],
 } as const;
 export function ConnectionStatus({ result }: { result?: Outcome }) {
   const state = result?.state ?? "waiting";
@@ -44,7 +44,7 @@ export function ConnectionSummary({
         <span key={key} data-status={key}>
           <Icon name={badges[key][0]} />
           {badges[key][1]}
-          <b>{counts[key].toLocaleString("fa")}</b>
+          <b>{counts[key].toLocaleString("en-US")}</b>
         </span>
       ))}
     </div>

@@ -41,6 +41,11 @@ daemon
 case "$action" in
   setup) compose pull db; compose build app vision ;;
   run|update)
+    if [[ -z "${DOCKER_HOST:-}" && "$(docker context show)" == default ]]; then
+      OMNI_LOCAL_IPS="$(ip -o -4 addr show scope global 2>/dev/null | awk '$2 !~ /^(docker|br-|veth)/ {split($4,a,"/");print a[1]}' | paste -sd ' ' - || true)"
+      if [[ -z "$OMNI_LOCAL_IPS" ]]; then OMNI_LOCAL_IPS="$(hostname -I 2>/dev/null || true)"; fi
+      export OMNI_LOCAL_IPS
+    fi
     if [[ $action == update ]]; then
       compose pull db
       compose build --pull app vision
@@ -65,7 +70,7 @@ case "$action" in
     mkdir -p backups
     file=$(mktemp backups/omnieye-XXXXXXXX)
     trap 'rm -f "$file"' EXIT
-    compose exec -T db pg_dump -U omnieye -Fc omnieye > "$file"
+    compose exec -T db pg_dump --exclude-table-data=public.unknown_tracks -U omnieye -Fc omnieye > "$file"
     mv "$file" "$file.dump"
     echo "$file.dump" ;;
 esac

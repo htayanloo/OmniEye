@@ -8,18 +8,18 @@ test("status stays with its original photo after deleting or replacing another",
   assert.equal(describePhoto("b", saved, states).state, "ready");
   assert.equal(describePhoto("d", saved, states).state, "unsaved");
   const text = photoSummary(["b", "d"], saved, states);
-  assert.match(text, /۱ عکس/);
-  assert.match(text, /ذخیره فرد/);
-  assert.doesNotMatch(text, /ردشده/);
+  assert.match(text, /1 photo/);
+  assert.match(text, /Save person/);
+  assert.doesNotMatch(text, /rejected/);
 });
 test("distinguish pending, rejected and ready photos", () => {
   const urls = ["a", "b", "c"];
   assert.equal(describePhoto("a", urls, []).state, "pending");
-  assert.equal(describePhoto("a", urls, ["no_face"]).label, "بدون چهره");
-  assert.equal(describePhoto("a", urls, ["multiple_faces"]).label, "چند چهره");
+  assert.equal(describePhoto("a", urls, ["no_face"]).label, "No face");
+  assert.equal(describePhoto("a", urls, ["multiple_faces"]).label, "Multiple faces");
   const text = photoSummary(urls, urls, ["pending", "ready", "invalid_size"]);
-  assert.match(text, /بررسی/);
-  assert.match(text, /جایگزین/);
-  assert.match(text, /آماده/);
-  assert.doesNotMatch(text, /ذخیره فرد/);
+  assert.match(text, /checked/);
+  assert.match(text, /replace/);
+  assert.match(text, /ready/);
+  assert.doesNotMatch(text, /Save person/);
 });

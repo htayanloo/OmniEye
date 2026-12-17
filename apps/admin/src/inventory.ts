@@ -1,3 +1,4 @@
+import { roleLabel } from "./roleLabel.ts";
 import type { Camera } from "./model.ts";
 export const defaults = {
   query: "",
@@ -16,7 +17,7 @@ export function normalize(value: string) {
     .replace(/[\s\u200c]+/g, " ")
     .trim();
 }
-const collator = new Intl.Collator("fa", {
+const collator = new Intl.Collator("en", {
   numeric: true,
   sensitivity: "base",
 });
@@ -32,8 +33,9 @@ export function inventory(list: Camera[], f: typeof defaults) {
           c.name,
           c.stream,
           c.role,
+          roleLabel(c.role),
           c.kind,
-          c.kind === "webcam" ? "وب کم" : "تحت شبکه",
+          c.kind === "webcam" ? "Webcam" : "Network",
           "#" + String(id).padStart(4, "0"),
           ...c.zones.map((z) => z.name),
         ].join(" "),
@@ -55,7 +57,7 @@ export function inventory(list: Camera[], f: typeof defaults) {
       case "stream":
         return c.stream;
       case "role":
-        return c.role;
+        return roleLabel(c.role);
       case "enabled":
         return Number(c.enabled);
       default:

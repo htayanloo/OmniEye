@@ -45,14 +45,14 @@ test("matching distinguishes no face, unknown, missing enrollment and a name", (
   };
   const result = { gallery: 1, truncated: false, faces: [face] };
   assert.match(faceSummary(result), /نمونه/);
-  assert.match(faceSummary({ ...result, faces: [] }), /دیده نشد/);
-  assert.match(faceSummary({ ...result, gallery: 0 }), /آماده نیست/);
+  assert.match(faceSummary({ ...result, faces: [] }), /No face detected/);
+  assert.match(faceSummary({ ...result, gallery: 0 }), /No photos ready/);
   assert.match(
     faceSummary({
       ...result,
       faces: [{ ...face, id: null, name: null, score: null }],
     }),
-    /ناشناس/,
+    /Unknown/,
   );
 });
 
@@ -81,7 +81,7 @@ test(
       );
     });
     assert.deepEqual(order, [1, 3]);
-    assert.deepEqual(summaries, ["تشخیص در دسترس نیست", "ok"]);
+    assert.deepEqual(summaries, ["Recognition unavailable", "ok"]);
   },
 );
 
@@ -171,4 +171,26 @@ test("monitor layouts respect both the selected count and server capacity", () =
   }
   assert.equal(cameraPage({ ...data, limit: 6 }, 0, 16).visible.length, 6);
   assert.equal(cameraPage(data, 0, 32).visible.length, 16);
+});
+
+test("one photo per continuous unknown track, scoped to a camera", () => {
+  function sample(track: string, photo: string, at: number, camera = cameras[0]) {
+    const face = {
+      x: 0, y: 0, width: .3, height: .3,
+      name: null, id: null, score: null, track, portrait: photo,
+    };
+    return sightings(camera, { gallery: 0, faces: [face], truncated: false }, at);
+  }
+  let history = sample("1", "first", 0);
+  history = recentFaces(history, sample("1", "repeat", 90000));
+  assert.deepEqual(history.map(x => x.photo), ["first"]);
+  history = recentFaces(history, [
+    ...sample("1", "repeat", 91000),
+    ...sample("2", "another face", 91000),
+  ]);
+  history = recentFaces(history, sample("1", "other camera", 92000, cameras[1]));
+  history = recentFaces(history, sample("3", "return visit", 160000));
+  assert.deepEqual(history.map(x => x.photo), [
+    "return visit", "other camera", "another face", "first",
+  ]);
 });
