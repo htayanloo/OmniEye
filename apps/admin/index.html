@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#070f1c">
-  <meta name="description" content="Connect IP cameras, recognize enrolled employees and review attendance by shift on your own server with OmniEye.">
-  <title>OmniEye | Workplace cameras and attendance</title>
+  <meta name="description" content="Map IP cameras across buildings, monitor desks and server health, and review attendance with self-hosted OmniEye.">
+  <title>OmniEye | 3D camera maps, occupancy and attendance</title>
   <link rel="stylesheet" href="/landing/home.css">
   <script defer src="/landing/home.js"></script>
 </head>
@@ -25,7 +25,8 @@
       <nav aria-label="Main">
         <a href="#overview" aria-current="location">Overview</a>
         <a href="#features">Features</a>
-        <a href="#workflow">Workflow</a>
+        <a href="#engines">Engines</a>
+        <a href="#attendance">Attendance</a>
         <a href="#faq">FAQ</a>
       </nav>
       <a class="cta" href="/console.html">Open console <svg aria-hidden="true"><use href="#arrow"/></svg></a>
@@ -33,28 +34,85 @@
   </header>
   <main>
     <section id="overview" class="wrap">
-      <img src="/landing/entrance.webp" alt="Employees arriving at a camera-equipped office entrance" fetchpriority="high">
-      <div>
-        <h1>Workplace visibility,<br><em>simplified.</em></h1>
-        <p>Use your existing cameras to recognize enrolled employees and track attendance on your own server.</p>
+      <div class="intro">
+        <small class="kicker">Self-hosted camera monitoring</small>
+        <h1>See your workplace<br><em>floor by floor.</em></h1>
+        <p>Place cameras on a 3D map, see which desks are occupied and review attendance by shift. OmniEye runs on your own server.</p>
         <a class="cta" href="#features">Explore features <svg aria-hidden="true"><use href="#arrow"/></svg></a>
       </div>
+      <figure class="model">
+        <img src="/landing/building.webp" width="1536" height="1024" alt="Three stacked office floors with meeting rooms, workstations and a reception area" fetchpriority="high">
+        <div role="group" aria-label="Explore a sample building">
+          <button aria-pressed="false" aria-controls="floor-info" data-floor="3"><b>03</b> Meeting room</button>
+          <button aria-pressed="true" aria-controls="floor-info" data-floor="2"><b>02</b> Workstations</button>
+          <button aria-pressed="false" aria-controls="floor-info" data-floor="1"><b>01</b> Reception</button>
+        </div>
+        <figcaption id="floor-info" aria-live="polite"><small>Sample site · Select a floor</small><span>Desk 04 occupied · Desk 05 empty</span></figcaption>
+      </figure>
     </section>
     <section id="features" class="wrap">
-      <h2>From camera to timesheet</h2>
+      <small class="kicker">Site operations</small>
+      <h2>From individual desks to the whole building</h2>
+      <div class="posters">
+        <article>
+          <img loading="lazy" src="/landing/desks.webp" width="1200" height="675" alt="Desk zones with one occupied workstation and one empty chair">
+          <h3>See when a seat is in use</h3>
+          <p>Draw desk areas directly on live video. Compare occupied, empty and unobserved time. Keep occupancy anonymous or enable face recognition to review visits by person.</p>
+          <div class="example">
+            <div><strong>Desk 04</strong><small>Sample · 09:00 – 17:00</small></div>
+            <div class="timeline" role="img" aria-label="Six hours occupied, one hour empty and one hour unobserved"></div>
+            <div class="key"><span>6h occupied</span><span>1h empty</span><span>1h no data</span></div>
+          </div>
+        </article>
+        <article>
+          <img loading="lazy" src="/landing/resources.webp" width="1200" height="675" alt="System health illustration with a central server and connected devices">
+          <h3>Find a camera that needs attention</h3>
+          <p>Follow each camera’s connection to the server in a network graph. Check its address, frame resolution and configured engines alongside server CPU, memory and disk usage.</p>
+          <div class="example">
+            <div><strong>Camera network</strong><small>Sample · 30 cameras</small></div>
+            <div class="healthbar" role="img" aria-label="26 online, 2 offline and 2 inactive"></div>
+            <div class="key"><span>26 online</span><span>2 offline</span><span>2 inactive</span></div>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="wrap engine-demo" id="engines">
+      <div>
+        <small class="kicker">Camera engines</small>
+        <h2>Choose what each camera does</h2>
+        <p>Use an entrance camera for attendance, count occupied desks without identifying anyone, or get alerts when equipment moves. Apply settings to one camera or a filtered group.</p>
+        <div class="presets" role="group" aria-label="Sample camera configurations">
+          <button data-camera="entrance" aria-pressed="true">Entrance</button>
+          <button data-camera="office" aria-pressed="false">Office</button>
+          <button data-camera="stockroom" aria-pressed="false">Stockroom</button>
+        </div>
+      </div>
+      <div class="engine-panel">
+        <div><small>Sample configuration</small><b id="cam-label">CAM 01</b></div>
+        <ul aria-live="polite" aria-atomic="true">
+          <li>Face recognition <b>On</b></li><li>People detection <b>On</b></li>
+          <li>Object changes <b>Off</b></li><li>Desk occupancy <b>Off</b></li>
+          <li>Attendance <b>On</b></li><li>Face archive <b>On</b></li>
+        </ul>
+        <p id="cam-purpose">Match enrolled people at the door and record confirmed arrivals.</p>
+      </div>
+    </section>
+    <section id="attendance" class="wrap">
+      <small class="kicker">People and attendance</small>
+      <h2>Review the events behind each shift</h2>
       <div class="cards">
         <article>
           <div class="feeds">
-            <img src="/landing/feeds.webp" alt="Four camera views from around an office">
+            <img loading="lazy" src="/landing/feeds.webp" alt="Four camera views from around an office">
             <span>Entrance</span><span>Workspace</span><span>Meeting room</span><span>Kitchen</span>
           </div>
           <h3>Monitor multiple cameras</h3>
-          <p>Preview RTSP streams from entrances, exits and shared spaces. Check each view before adding a camera.</p>
+          <p>View up to 16 RTSP feeds per page. Open a camera full screen or check alerts for people and objects that appear, move or disappear.</p>
         </article>
         <article>
-          <img src="/landing/face.webp" alt="Illustration of facial landmarks on an enrolled employee">
+          <img loading="lazy" src="/landing/face.webp" alt="Illustration of facial landmarks on an enrolled employee">
           <h3>Recognize enrolled faces</h3>
-          <p>Capture several angles with a webcam. OmniEye compares faces at the door with profiles stored on your server.</p>
+          <p>Enroll faces from multiple angles. Review suggested matches and open an archived crop to see the full frame and its timestamp.</p>
         </article>
         <article>
           <div class="chart">
@@ -64,26 +122,31 @@
               </select>
             </div>
             <div class="bars" aria-live="polite" aria-atomic="true">
-              <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span>
+              <span><b>Mon</b></span><span><b>Tue</b></span><span><b>Wed</b></span><span><b>Thu</b></span><span><b>Fri</b></span>
             </div>
             <small>Sample hours</small>
           </div>
           <h3>Review shift reports</h3>
-          <p>Compare hours worked with scheduled shifts. Check late arrivals, early departures and overtime before exporting to Excel.</p>
+          <p>Compare recorded attendance with day and overnight schedules. Check late arrivals, early departures and overtime before exporting to Excel.</p>
         </article>
       </div>
     </section>
     <section id="workflow">
       <div class="wrap">
         <div>
+          <small class="kicker">Setup and reporting</small>
           <h2>How it works</h2>
           <details name="steps" open>
             <summary>Connect your cameras</summary>
-            <p>Enter the stream address and camera credentials if required. Preview the feed and assign the camera to an entrance or exit.</p>
+            <p>Discover ONVIF cameras on your network and import selected feeds in bulk. You can also enter an RTSP address and verify the image manually.</p>
+          </details>
+          <details name="steps">
+            <summary>Build your 3D map</summary>
+            <p>Create multiple sites and buildings. Draw floors, walls and courtyards, then place each camera. Select a marker to open its feed and see recent sightings.</p>
           </details>
           <details name="steps">
             <summary>Enroll your team</summary>
-            <p>With each employee’s consent, start webcam enrollment. As they turn their head, OmniEye captures the required angles automatically.</p>
+            <p>With each employee’s consent, start webcam enrollment. As they turn their head, OmniEye captures new angles automatically.</p>
           </details>
           <details name="steps">
             <summary>Track arrivals and departures</summary>
@@ -95,9 +158,10 @@
           </details>
         </div>
         <div class="preview">
-          <img src="/landing/laptop.webp" alt="Illustrated laptop with four camera previews">
-          <img hidden src="/landing/match.webp" alt="Facial landmarks from a side angle">
-          <img hidden src="/landing/entrance.webp" alt="Team members arriving for a shift">
+          <img loading="lazy" src="/landing/laptop.webp" alt="Illustrated laptop with four camera previews">
+          <img hidden loading="lazy" src="/landing/building.webp" alt="Illustration of stacked floor plans">
+          <img hidden loading="lazy" src="/landing/match.webp" alt="Facial landmarks from a side angle">
+          <img hidden loading="lazy" src="/landing/entrance.webp" alt="Team members arriving for a shift">
           <table hidden>
             <caption>Shift report <small>Sample data</small></caption>
             <thead><tr><th>Day</th><th>In</th><th>Out</th><th>Hours</th></tr></thead>
@@ -112,12 +176,24 @@
         </div>
       </div>
     </section>
+    <section class="wrap control">
+      <div>
+        <small class="kicker">Administration</small>
+        <h2>Keep control of your records</h2>
+        <p>Run recognition and store records on your own server. Choose how long to keep face images, review account activity and decide who can correct attendance.</p>
+        <ul><li>Role-based access</li><li>Archive retention from 1 to 365 days</li><li>Database backups</li></ul>
+        <a class="cta" href="/console.html">Open console <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+      <img src="/landing/camera.webp" loading="lazy" alt="Network camera above a field of green data lines">
+    </section>
     <section id="faq" class="wrap">
       <h2>FAQs</h2>
       <div>
         <details><summary>Do I need new cameras?</summary><p>You can use existing IP cameras that provide a compatible RTSP stream. Check the preview in the console to confirm that the image is clear.</p></details>
+        <details><summary>Does desk occupancy require face recognition?</summary><p>No. Body detection can track a seat anonymously. Occupancy estimates presence in the selected area. It cannot establish productivity, and gaps in coverage are reported separately.</p></details>
+        <details><summary>What happens when I close the console?</summary><p>Keep the background monitor running to record attendance, desk occupancy and sightings on mapped cameras. Each camera follows its own engine settings.</p></details>
         <details><summary>What affects recognition quality?</summary><p>Lighting, camera angle and motion blur can affect matches. Choose a position with a clear view of faces and enroll each person from several angles.</p></details>
-        <details><summary>Where is employee data stored?</summary><p>Face recognition runs on your server. Employee profiles, face data and attendance records stay in your deployment.</p></details>
+        <details><summary>Where is employee data stored?</summary><p>Face recognition runs on your server. Employee profiles, face data and attendance records stay in your deployment. Administrators can set archive retention, manage roles and review account activity.</p></details>
         <details><summary>Can I manage overnight shifts?</summary><p>Yes. Set the end time earlier than the start time. OmniEye assigns the shift to the date it started, even when it ends the following morning.</p></details>
         <details><summary>Who can change attendance records?</summary><p>Attendance managers and administrators can correct entries. Viewers can review events and export reports without editing records.</p></details>
       </div>
@@ -125,7 +201,7 @@
   </main>
   <footer class="wrap">
     <a class="brand" href="#overview"><svg aria-hidden="true"><use href="#eye"/></svg>OmniEye</a>
-    <p>Camera monitoring and attendance on your own server.</p>
+    <p>Self-hosted monitoring, occupancy and attendance.</p>
     <a href="#features">Features</a><a href="#workflow">Workflow</a><a href="#faq">FAQ</a>
     <a class="cta" href="/console.html">Open console <svg aria-hidden="true"><use href="#arrow"/></svg></a>
   </footer>

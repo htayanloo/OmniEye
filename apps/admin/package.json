@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build && node standalone.mjs",
+    "export:landing": "node export-landing.mjs",
     "test": "node --experimental-strip-types --test tests/*.ts"
   },
   "dependencies": {

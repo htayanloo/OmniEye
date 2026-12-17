@@ -1,8 +1,18 @@
 # OmniEye
 
-## اجرای محلی با Docker Compose
+OmniEye is a self-hosted application for monitoring network cameras, recognizing enrolled people, recording attendance and tracking desk occupancy. Administrators can place cameras on editable 3D building plans and monitor server resources.
 
-روی میزبان به Bash، Docker و افزونه‌ی Compose v2 جدید یا بالاتر نیاز دارید. ساخت اولیه به اینترنت نیاز دارد. سرویس‌ها به نصب Rust، Node.js، PostgreSQL یا FFmpeg روی میزبان نیازی ندارند.
+## Static landing page
+
+The [docs](docs/) directory contains a standalone copy of the public landing page. Open `docs/index.html` directly or upload the contents of `docs/` to a static host. Keep the `landing/` folder beside `index.html`. The page uses relative asset paths and sample data. It requires no API, database or build step on the host.
+
+For GitHub Pages, open **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/docs**, then save. The public buttons link to the GitHub project. The application version still links to the admin console.
+
+After editing the landing page in `apps/admin`, run `npm --prefix apps/admin run export:landing` from the repository root and commit the updated `docs/` files.
+
+## Run locally with Docker Compose
+
+Install Bash, Docker and a recent version of the Docker Compose v2 plugin or later. The first build requires internet access. Docker provides Rust, Node.js, PostgreSQL and FFmpeg.
 
 ```bash
 ./omni setup
@@ -10,147 +20,150 @@
 ./omni smoke
 ```
 
-پنل در [localhost:8080/console.html](http://localhost:8080/console.html) در دسترس است. فقط برای توسعه روی سیستم مورد اعتماد استفاده شود. برای ورود اولیه از کلید مدیر اصلی و برای اعضای تیم از حساب‌های شخصی استفاده کنید. دیتابیس پورت عمومی ندارد. پنل و API در سرویس app و PostgreSQL در db اجرا می‌شوند. Vision فعلاً یک ابزار سنجش است و با اتمام کار خاموش می‌شود.
+Open the [landing page](http://localhost:8080) or the [admin console](http://localhost:8080/console.html). Use the primary administrator key for initial access and individual accounts for team members. The `app` service hosts the console and API. PostgreSQL runs in `db` with no published database port. Vision runs on demand and exits when its benchmark finishes.
 
-پنل روی `0.0.0.0` و پورت `OMNI_PORT` (پیش‌فرض ۸۰۸۰) منتشر می‌شود. از دستگاه دیگر با IP میزبان، مثلاً `http://192.168.1.20:8080`، وارد شوید. برای استفاده از نام میزبان یا دامنه، در فایل .env مقدار `PANEL_HOSTS=server,panel.example` را بدون پورت تنظیم و `./omni run` را اجرا کنید. دسترسی شبکه به پورت را به دستگاه‌های مورد اعتماد محدود کنید.
+Use this development setup on a trusted system. The panel listens on `0.0.0.0` at `OMNI_PORT` (default 8080). From another device, use the host IP, for example `http://192.168.1.20:8080/console.html`. To allow hostnames, set `PANEL_HOSTS=server,panel.example` without port numbers in `.env` and run `./omni run`. Restrict access to trusted devices.
 
-| فرمان | کاربرد |
+| Command | Purpose |
 |---|---|
-| `./omni admin-key` | نمایش کلید محرمانه‌ی ورود مدیر روی ترمینال میزبان |
-| `./omni check` | ایجاد فایل تنظیمات در صورت نبود و اعتبارسنجی Compose بدون نیاز به daemon |
-| `./omni setup` | دریافت تصویر دیتابیس و ساخت برنامه و ابزار پردازش |
-| `./omni run` | ساخت و اجرای سرویس‌ها در پس‌زمینه و انتظار برای سلامت آن‌ها |
-| `./omni update` | دریافت تصاویر جدید و ساخت و اجرای مجدد از سورس محلی، بدون تغییر فایل‌های Git |
-| `./omni status` | وضعیت کانتینرها |
-| `./omni logs app` | دنبال کردن لاگ برنامه، با حذف app برای همه‌ی سرویس‌ها |
-| `./omni restart` | شروع مجدد با تنظیمات قبلی |
-| `./omni stop` | توقف سرویس‌ها |
-| `./omni down` | حذف کانتینرها و شبکه با حفظ داده‌های دیتابیس |
-| `./omni backup` | ایجاد نسخه‌ی پشتیبان از دیتابیس روشن در backups با فرمت pg_dump |
-| `./omni test` | تست‌های پنل در مرحله ساخت و تست‌های Rust در کانتینر موقت |
-| `./omni smoke` | بررسی پنل، سلامت API و خواندن فهرست دوربین‌ها پس از اجرا |
-| `./omni probe` | نمایش معماری و ظرفیت پردازشی در کانتینر |
-| `OMNIEYE_WORKERS=2 ./omni bench` | بنچمارک تبدیل تصویر با محدودیت اختیاری تعداد کارگرها |
+| `./omni admin-key` | Print the confidential administrator key in the host terminal |
+| `./omni check` | Create missing configuration and validate Compose without a running daemon |
+| `./omni setup` | Pull the database image and build the application and processing tools |
+| `./omni run` | Build and start services in the background and wait for health checks |
+| `./omni update` | Pull newer images, rebuild from local source and restart services without changing Git files |
+| `./omni status` | Show container status |
+| `./omni logs app` | Follow application logs. Omit `app` for all services |
+| `./omni restart` | Restart using the existing configuration |
+| `./omni stop` | Stop services |
+| `./omni down` | Remove containers and the network while retaining database data |
+| `./omni backup` | Back up the running database to `backups/` using `pg_dump` |
+| `./omni test` | Run panel tests during the build and Rust tests in a temporary container |
+| `./omni smoke` | Check the panel, API health and camera listing after startup |
+| `./omni probe` | Show the container architecture and available processing capacity |
+| `OMNIEYE_WORKERS=2 ./omni bench` | Benchmark image conversion with an optional worker limit |
 
-پیش از به‌روزرسانی از دیتابیس پشتیبان بگیرید. فایل .env شامل رمز تصادفی دیتابیس است. آن را نگه دارید. تغییر رمز در فایل، رمز دیتابیس موجود را تغییر نمی‌دهد. پس از تغییر تنظیمات از `./omni run` استفاده کنید.
+Back up the database before upgrading. Keep `.env` safe. It contains the randomly generated database password. Editing the file alone leaves the password in an existing database unchanged. Run `./omni run` after configuration changes.
 
-### کاربران و فعالیت‌ها
+### Users and activity
 
-در پنل متصل، مدیر نام و نقش کاربر را تعیین می‌کند. کلید تصادفی ۲۵۶ بیتی فقط هنگام ایجاد یا تعویض نمایش داده می‌شود و در جدول کاربران فقط هش SHA-256 آن ذخیره می‌شود. تغییر نقش، تعویض کلید یا غیرفعال‌سازی از درخواست بعدی نشست قبلی را باطل می‌کند. پخش از قبل باز ممکن است تا قطع اتصال ادامه داشته باشد. مدیر نمی‌تواند حساب خودش را ویرایش کند. حساب مدیر اصلی با شناسه صفر از فایل محیطی مدیریت می‌شود.
+In the server console, an administrator assigns each user a name and role. Copy the random 256-bit key when creating or rotating it. The users table stores only its SHA-256 hash. Role changes, key rotation and account deactivation invalidate existing sessions on the next request. An open stream may continue until it disconnects. Administrators cannot edit their own accounts. The primary administrator (ID 0) is managed through the environment file.
 
-- مشاهده‌گر رویدادها، گزارش‌های تردد و شیفت، خروجی اکسل و فهرست افراد و گروه‌ها برای فیلتر گزارش را می‌بیند.
-- مسئول تردد علاوه بر این موارد به برنامه شیفت، تقویم و اصلاحات دسترسی دارد.
-- مدیر تمام بخش‌ها از جمله دوربین‌ها، عکس افراد و مدیریت کاربران را در اختیار دارد.
+- **Viewer** can view events, attendance and shift reports, export Excel files and use the people and group directory to filter reports.
+- **Attendance officer** also has access to shift scheduling, the calendar and corrections.
+- **Administrator** has access to all sections, including cameras, enrollment photos and account management.
 
-جدول فعالیت‌ها ۱۰۰ مورد آخر ورود موفق، درخواست‌های تغییر داده و درخواست‌های ردشده توسط کنترل نقش را به وقت تهران نشان می‌دهد. مسیر، روش، نام، شناسه و نتیجه ثبت می‌شوند. محتوای درخواست ذخیره نمی‌شود. نتیجه نامشخص یعنی وضعیت نهایی ثبت نشده است. رکوردهای قدیمی فعلاً پاک‌سازی خودکار ندارند.
+The activity table shows the latest 100 successful sign-ins, data change requests and role-based denials in Tehran time. It records the path, method, name, ID and outcome. Request bodies are excluded. An unknown result means the final status was never recorded. Older activity records have no automatic cleanup.
 
-### ورود مدیر
+### Administrator sign-in
 
-کلید تصادفی ۲۵۶ بیتی هنگام اولین اجرای فرمان مدیریت در فایل .env ایجاد می‌شود. با `./omni admin-key` آن را دریافت و در فرم ورود وارد کنید. کلید و فایل .env را به اشتراک نگذارید. برای تعویض کلید، مقدار ADMIN_KEY را با خروجی `openssl rand -hex 32` جایگزین و `./omni run` را اجرا کنید. نسخه‌ی مستقل HTML به سرور دسترسی ندارد و فرم ورود ندارد.
+The management script generates a random 256-bit key in `.env` on first use. Run `./omni admin-key` and enter the key in the sign-in form. Keep the key and `.env` private. To rotate the key, replace `ADMIN_KEY` with the output of `openssl rand -hex 32` and run `./omni run`. The standalone HTML version has no server connection or sign-in form.
 
-نشست هر کاربر با کوکی HttpOnly و SameSite=Strict برای مسیر /api حداکثر هشت ساعت معتبر است. نشست‌ها در حافظه نگهداری می‌شوند و با راه‌اندازی دوباره‌ی سرویس app از بین می‌روند. سقف تعداد نشست‌های هم‌زمان ۳۲ است. پس از انقضا، اولین درخواست به سرور فرم ورود را نمایش می‌دهد. برای خروج از پنل دکمه‌ی خروج را بزنید. اتصال HTTP رمزگذاری ندارد. برای دسترسی از اینترنت از VPN یا HTTPS با محدودیت دسترسی به پورت مستقیم استفاده کنید.
+Each session uses an HttpOnly, SameSite=Strict cookie scoped to `/api` and lasts up to eight hours. The application stores up to 32 simultaneous sessions in memory. Restarting `app` clears them. After expiry, the next server request opens the sign-in form. Use **Sign out** to end a session. HTTP traffic is unencrypted. For remote access, use a VPN or HTTPS and restrict direct access to the application port.
 
-با `./omni smoke` دسترسی بدون نشست، رد کلید اشتباه، ورود، خواندن فهرست دوربین‌ها و ابطال نشست پس از خروج را بررسی کنید.
+Run `./omni smoke` to check unauthenticated access, rejection of an invalid key, sign-in, camera listing and session invalidation after sign-out.
 
-### ثبت چهره با وب‌کم
+### Webcam enrollment
 
-در «افراد و گروه‌ها» گزینهٔ «وب‌کم» را انتخاب کنید و اجازهٔ دسترسی بدهید. تصویر زنده آینه‌ای است. جهت‌ها از دید فرد جلوی دوربین هستند. سر را آرام بچرخانید و در هر زاویه کمی مکث کنید. پس از دو تشخیص پیاپی از یک جهت جدید، همان فریم دوم خودکار به فرم اضافه می‌شود. پس از ثبت پنج جهت، وب‌کم متوقف می‌شود. علامت ✓ یعنی دست‌کم یک عکس از آن جهت در فرم وجود دارد. تخمین جهت از روی موقعیت چشم‌ها، بینی و دهان انجام می‌شود و ممکن است خطا داشته باشد. ثبت هر پنج جهت اجباری نیست. برای ثبت نهایی «ذخیره فرد» را بزنید.
+In **People and groups**, select **Webcam** and grant camera access. The preview is mirrored. Directions follow the perspective of the person facing the camera. Turn slowly and pause at each angle. After two consecutive detections of a new direction, the form automatically captures the second frame. A check mark means the form already contains a photo for that direction.
 
-در این حالت مرورگر تا دو فریم زنده در ثانیه و عکس‌های فرم را برای بررسی جهت به سرور پنل می‌فرستد. این بررسی فریم‌ها را ذخیره نمی‌کند، هویت را تطبیق نمی‌دهد و تردد ایجاد نمی‌کند. با خروج از فرم، مخفی شدن تب یا رسیدن به شش عکس، وب‌کم متوقف می‌شود.
+Pose estimation uses the eyes, nose and mouth and can make mistakes. The webcam stops after all five directions are captured. You can save with fewer directions. Select **Save person** to finish.
 
-### مدیریت دوربین و تست تصویر
+The browser sends up to two live frames per second and the photos in the form to the panel server for pose checks. These checks do not store frames, match identities or create attendance events. Leaving the form, hiding the tab or reaching six photos stops the webcam.
 
-در پنل مدیر، «دوربین جدید» را بزنید و نوع دوربین را انتخاب کنید. دوربین‌های نسخه‌های قبلی تحت شبکه محسوب می‌شوند.
+### Camera management and image tests
 
-**وب‌کم این دستگاه**
+In **Cameras**, select **Add camera** and choose a camera type. Older camera records default to network cameras.
 
-برای آزمایش، «روشن کردن وب‌کم» را بزنید و اجازه دسترسی به دوربین را بدهید. در صورت وجود چند دوربین می‌توانید پس از اتصال، دستگاه را تغییر دهید. بدون وارد کردن RTSP یا ذخیره اولیه می‌توانید تصویر را ببینید. با «انتخاب فریم برای زون» وب‌کم متوقف می‌شود. زون‌ها را رسم کنید، نام و نقش را وارد کنید و دوربین را ذخیره کنید.
+#### Local webcam
 
-- روی میزبان از [localhost](http://localhost:8080) استفاده کنید. برای دستگاه دیگر پنل را با HTTPS معتبر باز کنید. [محدودیت‌های مرورگر برای وب‌کم](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
-- ویدیو در مرورگر می‌ماند. میکروفون درخواست نمی‌شود. در نسخه متصل، عکس مرجع انتخابی با ذخیره تنظیمات به سرور ارسال می‌شود. در نسخه مستقل عکس در حافظه مرورگر می‌ماند.
-- با پنهان شدن تب یا خروج از صفحه دوربین، وب‌کم آزاد می‌شود. انتخاب دستگاه فیزیکی در سرور ذخیره نمی‌شود. هنگام باز کردن تنظیمات در دستگاهی دیگر، وب‌کم همان دستگاه در دسترس است.
-- پایشگر سرور و ثبت خودکار تردد فقط روی دوربین‌های تحت شبکه فعال‌اند.
+Start the webcam and grant access. If several cameras are available, switch devices after connecting. You can preview video without an RTSP address or a saved camera record. Draw zones on the live video, enter the camera name and role, then save.
 
-**آزمایش تشخیص با وب‌کم**
+- On the host, use [localhost](http://localhost:8080/console.html). On other devices, use a valid HTTPS connection. See [browser requirements for webcam access](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia).
+- The local preview stays in the browser. The browser requests no microphone access. The standalone version stores reference images locally.
+- Hiding the tab or leaving the camera page releases the webcam. Device selection is local to the browser. Opening the settings on another device uses that device's webcam.
+- Server monitoring and automatic attendance recording require network cameras.
 
-در پنل متصل به سرور، عکس‌های مجاز افراد را ثبت کنید و منتظر وضعیت «آماده تشخیص» بمانید. در فرم دوربین، «وب‌کم این دستگاه» و سپس «روشن کردن وب‌کم» را بزنید. برای آزمایش نیازی به ذخیره دوربین ندارید. «آزمایش تشخیص» وب‌کم را متوقف می‌کند و یک فریم را برای پردازش به سرور می‌فرستد. تصویر آزمایش در دیتابیس ذخیره نمی‌شود و رویداد تردد ایجاد نمی‌کند. برای پاک کردن تصویر از صفحه، «بستن نتیجه» را بزنید.
+#### Test webcam recognition
 
-آزمایش کل فریم را مستقل از زون‌ها بررسی می‌کند. تا ۱۰ چهره با همان مدل و آستانه پایشگر تطبیق داده می‌شوند. نام پیشنهادی و امتیاز شباهت کنار نتیجه نمایش داده می‌شود. در هر لحظه یک درخواست آزمایش پردازش می‌شود. مدل‌ها در اولین ساخت سرویس app دریافت و با اولین درخواست در حافظه بارگذاری می‌شوند. پس از ۶۰ ثانیه بی‌کاری پردازشگر آزاد می‌شود. این آزمایش در نسخه HTML مستقل موجود نیست.
+In the connected console, enroll authorized photos and wait until they are ready for recognition. Start a local webcam in the camera form. You can run this test before saving the camera. **Test recognition** stops the webcam and sends one frame to the server. The test stores no image or attendance event in the database. Close the result to clear the image from the page.
 
-**تشخیص پیوسته با وب‌کم**
+The test checks the entire frame independently of zones. It matches up to ten faces using the monitor's model and threshold, then displays suggested names and similarity scores. The server processes one test request at a time. The first application build downloads the models. The first request loads them into memory. The worker exits after 60 idle seconds. The standalone HTML version has no recognition test.
 
-پس از روشن کردن وب‌کم در پنل متصل، روی «تشخیص پیوسته» بزنید. مرورگر حداکثر دو فریم در ثانیه برای تطبیق به سرور می‌فرستد و پیش از ارسال هر فریم منتظر پاسخ قبلی می‌ماند. نرخ واقعی به زمان پردازش و ارتباط شبکه بستگی دارد. تصویر زنده و آخرین فریم پردازش‌شده با زمان دریافت تصویر از وب‌کم جداگانه نمایش داده می‌شوند. نام‌ها و کادرها مربوط به همان فریم پردازش‌شده‌اند.
+#### Continuous webcam recognition
 
-«توقف تشخیص» ارسال فریم‌ها را قطع و نتیجه را پاک می‌کند. پیش‌نمایش محلی تا انتخاب «توقف وب‌کم» ادامه دارد. تعویض دستگاه یا خطای درخواست تشخیص را متوقف می‌کند. با مخفی شدن تب، وب‌کم هم خاموش می‌شود. در این حالت نیز آزمایش کل تصویر را بررسی می‌کند و عکس، بردار تازه یا رویداد تردد در پایگاه داده ذخیره نمی‌شود.
+Start the webcam and select **Continuous recognition**. The browser waits for each response before sending another frame, up to two frames per second. Processing time and network latency determine the actual rate. The live preview and the latest processed frame appear separately. Names, bounding boxes and the capture timestamp belong to the processed frame.
 
-**تحت شبکه**
+**Stop recognition** stops uploads and clears the result. The preview continues until you stop the webcam. Switching devices or a failed request stops recognition. Hiding the tab also stops the webcam. This full-frame test saves no images, new embeddings or attendance events.
 
-در پنل متصل، از صفحهٔ دوربین‌ها «جست‌وجوی دوربین در شبکه» را بزنید و ابتدا و انتهای بازه را وارد کنید. جست‌وجو از سرور اجرا می‌شود و حداکثر ۲۵۶ نشانی IPv4 خصوصی را می‌پذیرد. برای پیدا کردن دوربین‌ها از WS-Discovery روی UDP 3702 استفاده می‌شود. در این مرحله رمز ارسال نمی‌شود. اگر دوربین شناسایی شبکه را غیرفعال کرده یا شبکه پیام‌ها را مسدود کند، ممکن است در نتایج ظاهر نشود.
+#### Network cameras
 
-در هر ردیف، پورت سرویس ONVIF و پورت RTSP جدا نمایش داده می‌شوند. پورت پخش از نشانی استریم یا تنظیمات `GetNetworkProtocols` خوانده می‌شود. در صورت نیاز به ورود، نام کاربری و رمز همان دوربین را وارد کنید و «تست اتصال» را بزنید. «نامشخص» یعنی پورت پخش اعلام نشده است. هنگام وارد کردن، اگر مسیر پخش در دسترس نباشد، پنل مسیر ریشه روی پورت اعلام‌شده یا پیش‌فرض ۵۵۴ را امتحان می‌کند.
+Open ONVIF discovery in **Cameras** and enter the start and end of an authorized private IPv4 range. The server accepts up to 256 addresses and uses WS-Discovery over UDP 3702. This stage sends no passwords. Cameras may be missing if discovery is disabled or the network blocks discovery traffic.
 
-در بخش «حساب‌های دوربین‌ها» برای هر نام کاربری و رمز عبور یک نام مشخص وارد کنید و «افزودن حساب» را بزنید. برای بررسی خودکار هنگام جست‌وجو، در فیلد «IP برای تست خودکار» نشانی دقیق همان دوربین را وارد کنید. بدون IP، حساب فقط با انتخاب دستی در ردیف دوربین استفاده می‌شود. رنگ سبز به معنی دریافت تصویر، زرد نیاز به ورود یا رد شدن آن، قرمز خطای دریافت و آبی بررسی جاری است. دکمهٔ «تست اتصال» بررسی یک ردیف را تکرار می‌کند. جست‌وجو به‌تنهایی دوربین را ثبت نمی‌کند. اگر ورود رد شود، پنل حساب دیگری را امتحان نمی‌کند. حساب‌های موقت پس از بستن پنجره پاک می‌شوند. اگر پخش RTSP احراز هویت بخواهد، رمز پذیرفته‌شده همراه ثبت موفق دوربین به‌صورت رمزنگاری‌شده ذخیره می‌شود.
+Each row lists the ONVIF service port and RTSP port separately. The streaming port comes from the stream URI or `GetNetworkProtocols`. If authentication is required, enter the credentials for that camera and test the connection. An unknown port means the device did not report it. If no stream path is available during import, the panel tries the root path on the reported port or the default port 554.
 
-برای دوربین داهوا در ردیف دستگاه «تست مستقیم داهوا» را انتخاب کنید. این گزینه مسیر پخش کانال ۱ را مستقل از ورود ONVIF بررسی می‌کند. در صورت تغییر پورت، نشانی کامل را در فرم دوربین وارد کنید. نمونه برای تصویر اصلی `rtsp://192.168.1.20:554/cam/realmonitor?channel=1&subtype=0` است. برای جریان فرعی مقدار `subtype` را به ۱ تغییر دهید. نام کاربری و رمز را فقط در کادرهای ورود همان دوربین وارد کنید.
+In the camera accounts section, give each credential pair a label and add the account. To test it automatically during discovery, specify the exact camera IP. Without an IP, select the account manually in the camera row. Green means an image was received, yellow means authentication is required or failed, red means image retrieval failed and blue means a check is in progress. Use the row's connection test to retry. Discovery alone saves no camera. After a rejected sign-in, the panel does not try another account. Closing the dialog clears temporary accounts. Successful imports store accepted RTSP passwords encrypted when required.
 
-برای ثبت یک یا چند دوربین، تیک آن‌ها را بزنید و «وارد کردن انتخاب‌شده‌ها» را انتخاب کنید. «وارد کردن همه» تمامی IPهای جدید فهرست را بررسی می‌کند. دوربین‌های تکراری بر اساس IP کنار گذاشته می‌شوند. هر دوربین پس از دریافت یک تصویر، با وضعیت فعال، نام مبتنی بر IP و نقش انتخاب‌شده (پیش‌فرض «حضور») ذخیره می‌شود. خطای هر ردیف مستقل است. می‌توانید موارد ناموفق را پس از تکمیل اطلاعات دوباره وارد کنید. برای ثبت کانال دیگری از IP تکراری از «بررسی دستی» استفاده کنید.
+For Dahua cameras, the direct test checks channel 1 independently of ONVIF sign-in. If the port has changed, enter the full stream address manually. An example main stream is `rtsp://192.168.1.20:554/cam/realmonitor?channel=1&subtype=0`. Set `subtype` to 1 for the secondary stream. Enter credentials only in the camera's sign-in fields.
 
-با انتخاب یک نتیجه یا وارد کردن IP مانند `192.168.1.20` در فرم افزودن، پنل با ONVIF مسیرهای پخش را می‌گیرد و اولین مسیر را برای نمایش تصویر بررسی می‌کند. در صورت نیاز پورت سرویس ONVIF را هم بنویسید، مثلاً `192.168.1.20:8080`. این پورت ممکن است با پورت RTSP فرق داشته باشد. اطلاعات ورود ONVIF فقط برای همین جست‌وجو استفاده می‌شود. اگر چند مسیر موجود باشد می‌توانید مسیر دیگری را انتخاب کنید. اگر ONVIF مسیری برنگرداند، پنل مسیر پیش‌فرض RTSP روی پورت ۵۵۴ را امتحان می‌کند. در صورت نیاز نشانی پخش را دستی وارد کنید.
+Select one or more rows and import the selection, or import all new IPs. Bulk import skips duplicate IPs. Once a frame arrives, the panel saves the camera as active with an IP-based name and the selected role (Presence by default). Failures are independent. Complete missing details and retry failed rows. Use manual setup for another channel on an existing IP.
 
-در پنل متصل، نام، نقش و نشانی مانند `rtsp://192.168.1.20:554/live` را وارد کنید. پس از مکث کوتاه در تایپ، پنل یک تصویر بدون رمز درخواست می‌کند. اگر دوربین احراز هویت بخواهد، نام کاربری و رمز عبور را در فیلدهای جداگانه وارد کنید و «بررسی ورود و تصویر» را بزنید. اگر دوربین خطای عمومی داد هم می‌توانید این گزینه را دستی باز کنید. پس از دریافت تصویر، «ذخیره دوربین» فعال می‌شود. سرور پیش از ثبت نشانی یا اطلاعات ورود جدید دوباره دریافت تصویر را بررسی می‌کند.
+Select a result or enter an IP such as `192.168.1.20` to request ONVIF stream paths and test the first one. Specify the ONVIF service port if needed, for example `192.168.1.20:8080`. It can differ from the RTSP port. ONVIF credentials apply to that lookup only. Choose another profile if several are available. If ONVIF returns no path, the panel tries the default RTSP path on port 554. You can also enter the stream address manually.
 
-برای تغییر رمز دوربین ذخیره‌شده «بررسی دوباره و تغییر اطلاعات ورود» را بزنید. ویرایش نام یا زون‌ها نیازی به ورود مجدد رمز ندارد. با تغییر نشانی، رمز قبلی به مقصد جدید ارسال نمی‌شود. نسخه HTML مستقل امکان بررسی اتصال و ذخیره رمز ندارد.
+Enter a name, role and stream address such as `rtsp://192.168.1.20:554/live`. After a short typing delay the panel requests an image without credentials. If authentication is required, fill in the separate username and password fields and verify the image. You can open those fields manually after a generic error. Receiving an image enables **Save camera**. The server verifies retrieval again before saving a new address or credentials.
 
-رمزها با AES-256-GCM در ستون مجزای پایگاه داده ذخیره می‌شوند. فرمان `./omni run` کلید `CAMERA_KEY` را در صورت نبودن در فایل `.env` می‌سازد. کلید را جدا از نسخه پشتیبان دیتابیس نگه دارید. بدون آن باید رمز دوربین‌ها را دوباره وارد کنید. برای ورود اطلاعات از HTTPS یا localhost استفاده کنید. هنگام اتصال، نشانی شامل اطلاعات ورود در آرگومان فرایند FFmpeg قرار می‌گیرد و برای کاربران دارای دسترسی به فرایندهای سرور قابل مشاهده است.
+Use **Retest and change credentials** to update a saved camera's password. Editing names or zones keeps the current credentials. Changing the address prevents the old password from being sent to the new destination. Standalone HTML cannot check connections or store passwords.
 
-برای توقف دریافت تصویر، پیش‌نمایش و ثبت رویداد، کلید «فعال» را خاموش و تغییر را ذخیره کنید. تنظیمات، زون‌ها و سوابق باقی می‌مانند. فعال کردن دوربین به‌تنهایی فرمان پایش را اجرا نمی‌کند. برای تغییر وضعیت نیازی به ویرایش .env یا راه‌اندازی مجدد نیست.
+The server encrypts passwords with AES-256-GCM in a separate database column. The management script creates `CAMERA_KEY` in `.env` if missing. Keep this key separate from database backups. Losing it requires re-entering camera passwords. Use HTTPS or localhost for credential entry. During a connection, FFmpeg process arguments contain the authenticated URL and may be visible to users who can inspect server processes.
 
-در اولین اجرای نسخه جدید، دوربین‌های قدیمی فاقد وضعیت طبق فهرست قبلی `CAMERA_HOSTS` مقداردهی می‌شوند. اگر فهرست خالی بود، دوربین‌های قدیمی را از پنل فعال کنید. این فهرست روی دوربین‌های جدید یا دوربین‌هایی که وضعیت دارند اثر ندارد.
+Turn off **Active** and save to suspend image retrieval, previews and event recording. Settings, zones and history remain available. Enabling a camera does not launch the monitoring command. Status changes require no environment edits or restart.
 
-دوربین باید از کانتینر قابل دسترسی باشد. فقط پارامترهای عددی `channel` و `subtype` در نشانی پخش مجازند. در مسیر URL اطلاعات محرمانه وارد نکنید. این تست با FFmpeg و RTSP روی TCP یک فریم می‌گیرد. مهلت دریافت ده ثانیه است. تصویر مرجع با ذخیره‌ی دوربین همراه زون‌ها در PostgreSQL نگهداری می‌شود. نسخه‌ی مستقل HTML همچنان از حافظه‌ی مرورگر استفاده می‌کند و اطلاعاتش خودکار منتقل نمی‌شود.
+On first startup after upgrading, older cameras without an explicit status inherit their state from the legacy `CAMERA_HOSTS` list. If the list was empty, enable those cameras in the panel. This migration leaves new cameras and records with an existing status alone.
 
-### پیش‌نمایش زنده
+The container must be able to reach the camera. Only numeric `channel` and `subtype` query parameters are supported. Keep secrets out of URL paths. The test retrieves one frame using FFmpeg over RTSP/TCP with a ten-second timeout. PostgreSQL stores the saved zones and any reference image. Standalone browser data is never transferred automatically.
 
-در پنل متصل به سرور، بعد از ذخیره دوربین فعال روی «پیش‌نمایش زنده» بزنید. وضعیت و زمان دریافت مربوط به همین پیش‌نمایش است. برای رسم زون روی «انتخاب فریم برای زون» بزنید و پس از رسم، دوربین را ذخیره کنید.
+### Live preview
 
-- FFmpeg با نرخ هدف ۴ فریم در ثانیه، وضوح جریان RTSP را در تصویر زنده و عکس JPEG حفظ می‌کند. سقف پردازش ۱۶٬۷۷۷٬۲۱۶ پیکسل و سقف هر فریم پخش زنده ۱۶ مگابایت دودویی است. برای دانلود عکس روی ابعاد تصویر در داشبورد یا «دانلود عکس با وضوح اصلی» در پیش‌نمایش بزنید. نسخهٔ مرجع زون ممکن است برای جا شدن در تنظیمات دوربین فشرده یا کوچک شود.
-- در جست‌وجوی ONVIF، پروفایل‌ها بر اساس تعداد پیکسل اعلام‌شده از بزرگ به کوچک مرتب می‌شوند. نشانی‌های قبلی خودکار تغییر نمی‌کنند. اگر وضوح پایین است، جریان اصلی دوربین را انتخاب کنید. وضوح بالاتر پهنای باند و فضای آرشیو بیشتری مصرف می‌کند. مرورگر با درخواست‌های متوالی یک فریم تازه دریافت می‌کند. سرعت واقعی به دوربین، شبکه و پردازنده بستگی دارد.
-- بین بیننده‌های یک نشانی، پردازش مشترک است. با مخفی شدن تب دریافت متوقف می‌شود. در حالت عادی اتصال پس از حدود چهار ثانیه بدون درخواست آزاد می‌شود. برای جریان متوقف‌شده مهلت خواندن فریم ده ثانیه است.
-- در صورت قطعی، فاصله‌ی تلاش‌ها از یک ثانیه تا حداکثر سی ثانیه افزایش می‌یابد. دوربین غیرفعال دوباره امتحان نمی‌شود.
-- مقدار پیش‌فرض `PREVIEW_LIMIT=auto` در Compose نصف ظرفیت پردازش موازی کانتینر با حداقل یک و حداکثر ۱۶ پردازش FFmpeg است. تست تک‌تصویر هم از همین ظرفیت استفاده می‌کند. برای تغییر، عددی از ۱ تا ۳۲ در .env تنظیم و `./omni run` را اجرا کنید. این سقف تعداد پردازش است و میزان مصرف CPU را تضمین نمی‌کند.
-- `./omni test` شامل تست تولید و خواندن فریم‌های آزمایشی FFmpeg است. اتصال RTSP واقعی جداگانه بررسی می‌شود.
+Open a saved, active network camera to start its preview. The status and receipt time refer to this session. Draw directly on the live view and save the camera to apply changes.
 
-### داشبورد زنده
+- FFmpeg targets 4 FPS at the RTSP stream's resolution for both live video and JPEG snapshots. Processing is limited to 16,777,216 pixels and each live frame to 16 MiB. Click the dashboard dimensions or **Download full-resolution image** in the preview to save a snapshot. Stored reference images may be compressed or resized.
+- ONVIF profiles are sorted by reported pixel count, highest first. Existing stream URLs stay unchanged. Choose the main stream for more detail. Higher resolution increases bandwidth and archive storage. The browser requests fresh frames sequentially. Actual throughput depends on the camera, network and CPU.
+- Viewers of the same stream share processing. Hiding the tab stops requests. Idle connections normally close after about four seconds. A stalled stream has a ten-second frame read timeout.
+- Retries back off from one to thirty seconds. Disabled cameras are excluded from retries.
+- With `PREVIEW_LIMIT=auto`, Compose uses half the container's available parallelism, bounded to 1–16 FFmpeg processes. Single-frame tests share this capacity. To override it, set a value from 1 to 32 in `.env` and run `./omni run`. This limits process count and cannot guarantee a CPU usage level.
+- `./omni test` covers generating and reading synthetic FFmpeg frames. Test real RTSP connections separately.
 
-در پنل متصل، از نوار بالا «داشبورد» را باز کنید. تصویر دوربین‌های فعال تحت شبکه به‌صورت خودکار نمایش داده می‌شود. در هر صفحه حداکثر چهار دوربین و حداکثر به تعداد PREVIEW_LIMIT قرار می‌گیرند. فهرست هر ۲۰ ثانیه به‌روز می‌شود. با توقف پخش، پنهان شدن تب یا تغییر صفحه دریافت تصویرهای قبلی متوقف می‌شود. اتصال‌ها ممکن است چند ثانیه برای استفاده مجدد باز بمانند.
+### Live dashboard
 
-- زمان و FPS روی تصویر مربوط به فریم‌های دریافتی مرورگر است. اگر تصویر تازه دریافت نشود، تصویر قبلی پنهان می‌شود و وضعیت انتظار یا خطای اتصال نمایش داده می‌شود.
-- «شروع تشخیص» به نوبت آخرین فریم تازه هر دوربین صفحه را روی سرور بررسی می‌کند. نام پیشنهادی، شباهت و زمان دریافت نتیجه زیر تصویر می‌آیند. پردازش ممکن است از پخش عقب بماند. تشخیص داشبورد روی کل فریم انجام می‌شود و رویداد تردد ثبت نمی‌کند.
-- برای ثبت تردد با زون‌ها، فرمان پایش جداگانه اجرا می‌شود. وقتی ظرفیت FFmpeg پر است، درخواست تک‌تصویر از دوربین در حال پخش، فریم بعدی همان پخش را با وضوح پیش‌نمایش دریافت می‌کند. برای دوربین‌های خارج از صفحه در صورت اشغال تمام ظرفیت، دریافت تصویر تا آزاد شدن ظرفیت ممکن نیست.
+Open **Monitoring** to view active network cameras. The default layout shows up to four cameras per page, subject to `PREVIEW_LIMIT`. The list refreshes every 20 seconds. Pausing, hiding the tab or changing pages stops requests for previous streams. Connections may remain open briefly for reuse.
 
-### افراد و گروه‌ها
+- Time and FPS reflect frames received by the browser. Stale images disappear and the panel shows a waiting state or connection error.
+- Face recognition checks the latest fresh frame of each visible camera in turn. Suggested names, similarity and result time appear under the image. Analysis can lag behind playback. Dashboard matching covers the entire frame and records no attendance events.
+- Run the separate monitor for zone-based attendance. When FFmpeg capacity is full, a snapshot of a playing camera uses its next preview frame. Cameras outside the current page may have to wait for a free slot.
 
-در نسخه متصل به سرور، از «افراد و گروه‌ها» گروه بسازید و برای هر فرد نام، یک گروه اختیاری و حداکثر شش عکس ثبت کنید. پنل فایل‌های JPEG، PNG و WebP تا ۱۰ مگابایت را به JPEG با ضلع بلند حداکثر ۷۶۸ پیکسل تبدیل می‌کند. پیش از تغییر فرد یا برگشت به دوربین‌ها، تغییرات را ذخیره کنید.
+### People and groups
 
-در فرم ثبت یا ویرایش فرد، سه روش افزودن تصویر در دسترس است.
+Create groups in **People and groups**. Each person has a name, an optional group and up to six photos. The panel accepts JPEG, PNG and WebP files up to 10 MB and converts them to JPEG with a maximum long edge of 768 pixels. Save before switching people or returning to cameras.
 
-- **آپلود عکس** — یک تا شش فایل را هم‌زمان یا در چند مرحله انتخاب کنید.
-- **وب‌کم** — از localhost یا HTTPS وارد شوید، «روشن کردن وب‌کم» را بزنید و به مرورگر اجازه دسترسی بدهید. برای گرفتن هر عکس، «عکس بگیر» را بزنید.
-- **دوربین ثبت‌شده** — یک دوربین فعال تحت شبکه انتخاب کنید، «پیش‌نمایش زنده» را بزنید و روی فریم دلخواه «عکس بگیر» را انتخاب کنید.
+Combine any of these photo sources within the six-photo limit, including existing photos.
 
-می‌توانید این روش‌ها را ترکیب کنید. سقف شش عکس شامل تصاویر قبلی فرد هم می‌شود. در هر فریم فقط یک چهره قرار بگیرد. پس از ششمین عکس پیش‌نمایش بسته می‌شود. برای جایگزینی، عکس را حذف و تصویر دیگری اضافه کنید. با «ذخیره فرد» تغییرات در سرور ثبت می‌شوند. پردازش عکس‌های جدید پس از ذخیره خودکار شروع می‌شود. فرم فرد دارای عکس باز می‌ماند و وضعیت هر عکس به‌روز می‌شود.
+- **Upload** one to six files at once or in batches.
+- **Webcam** captures different head poses automatically on localhost or HTTPS.
+- **Saved camera** lets you select an active network camera, open its live preview and choose **Take photo**.
 
-- «ذخیره نشده» یعنی عکس هنوز فقط در فرم است. «در صف پردازش» یعنی نتیجه هنوز در دسترس نیست.
-- با نمایش «آماده تشخیص» برای دست‌کم یک عکس، فرد در تطبیق شرکت می‌کند. این وضعیت تضمینی برای صحت تشخیص نیست.
-- اگر «بدون چهره»، «چند چهره» یا خطای تصویر می‌بینید، عکس را با تصویر واضح و تک‌چهره جایگزین و ذخیره کنید.
-- بستن صفحه مانع پردازش عکس‌های ذخیره‌شده نمی‌شود. در شروع سرویس نیز عکس‌های باقی‌مانده بررسی می‌شوند. اگر وضعیت در صف باقی ماند، `./omni logs app` را بررسی کنید.
+Include one face per frame. The preview closes after the sixth photo. To replace one, remove it and add another. **Save person** starts background processing. The form stays open for people with photos and updates each photo's status.
 
-حذف گروه دارای عضو ممکن نیست. حذف فرد، رویدادها، عکس‌ها و بردارهای وابسته را از پایگاه داده حذف می‌کند. عکس‌ها در PostgreSQL و نسخه‌های پشتیبان بدون رمزگذاری در سطح برنامه نگهداری می‌شوند. فقط از داده‌های آزمایشی مجاز استفاده کنید.
+- Unsaved photos exist only in the form. Queued photos have no result yet.
+- A person becomes eligible for matching when at least one photo is ready. This status does not guarantee accurate matches.
+- Replace photos with no face, multiple faces or an image error with a clear single-face photo and save again.
+- Closing the page leaves saved photos processing. Startup also checks pending photos. If a photo stays queued, inspect `./omni logs app`.
 
-در شروع API، فایل `apps/api/src/001_directory.sql` افزونه vector و جدول‌ها را در صورت نبود ایجاد می‌کند. پیش از اجرای نسخه جدید روی دیتابیس موجود، با `./omni backup` پشتیبان بگیرید. ساختار ذخیره بردار به تفکیک عکس، مدل و نسخه آماده است. استخراج بردار با فرمان جداگانه انجام می‌شود.
+Remove all members before deleting a group. Deleting a person also removes associated events, photos and embeddings. Photos in PostgreSQL and backups have no application-level encryption. Use only authorized test data.
+
+At API startup, `apps/api/src/001_directory.sql` creates the vector extension and missing tables. Run `./omni backup` before upgrading an existing database. Embeddings are stored by photo, model and model version.
 
 ## Optional native development
-## Vision
+
+### Vision
 
 Use stable Rust 1.88+ and a native linker. Build for each OS and architecture without target-cpu=native.
 
@@ -165,9 +178,9 @@ The default budget uses available parallelism minus one, bounded to 1–8.
 A positive override is limited to available parallelism. This is a starting point, not CPU affinity or automatic tuning.
 The benchmark compares one worker with the configured budget on RGB8 to planar float conversion at 640×640. It excludes video decoding, inference and I/O.
 
-## Admin
+### Admin
 
-With Node 24 and npm, run in apps/admin:
+Use Node 24 and npm in `apps/admin`.
 
 ```sh
 npm install
@@ -180,108 +193,113 @@ Alternatively open dist/OmniEye.html directly. Local storage for file URLs varie
 Use only non-sensitive test data. Camera addresses, roles, compressed reference images and normalized rectangles are stored in browser localStorage without encryption. Never put secrets in stream paths. Switching cameras discards unsaved edits. Check zones after replacing an image.
 
 
-## استخراج بردار روی CPU
+## CPU face embeddings
 
-پس از راه‌اندازی نسخه جدید با `./omni run`، سرویس app در پس‌زمینه عکس‌های در صف را پردازش می‌کند. در اولین ساخت، برنامه OpenCV و مدل‌های [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) و [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) را دریافت و SHA-256 فایل‌های مدل را بررسی می‌کند. تصاویر برای پردازش از PostgreSQL محلی خوانده می‌شوند. پردازش عکس‌های ذخیره‌شده به دوربین نیاز ندارد.
+After `./omni run`, the application processes queued photos in the background. The first build downloads OpenCV, [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) and [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface), then verifies the model files against their SHA-256 checksums. The worker reads images from local PostgreSQL. Processing saved photos requires no camera.
 
-- فرمان اختیاری `./omni encode` عکس‌های فاقد بردار نسخه جاری، از جمله عکس‌های قبلاً ردشده را دوباره بررسی می‌کند. پیش‌فرض یک رشته OpenCV است. نمونه تنظیم دستی `OMNIEYE_WORKERS=2 ./omni encode` است.
-- برای هر عکس باید دقیقاً یک چهره با آستانه تشخیص ۰٫۹ پیدا شود. پس از هم‌ترازی، بردار ۱۲۸ مؤلفه‌ای با طول واحد در face_embeddings ذخیره می‌شود. آستانه برای داده‌های محل نصب ارزیابی نشده است.
-- خروجی stored تعداد درج‌ها، skipped تعداد درج‌های منتفی هنگام تغییر هم‌زمان داده و rejected تعداد عکس‌های ردشده است. شناسه عکس و علت رد چاپ می‌شود. در پردازش خودکار، عکس ردشده برای همان نسخه مدل دوباره بررسی نمی‌شود.
-- بردارها مانند عکس‌ها داده حساس‌اند. دسترسی به دیتابیس و پشتیبان‌ها را محدود کنید.
+- Run `./omni encode` to retry photos missing an embedding for the current model version, including previously rejected photos. OpenCV defaults to one thread. Use `OMNIEYE_WORKERS=2 ./omni encode` to change it.
+- Enrollment requires exactly one face at a detection threshold of 0.90. After alignment, the encoder stores a 128-dimensional unit vector in `face_embeddings`. Validate this threshold with data from your installation.
+- The output reports successful inserts as `stored`, inserts skipped after concurrent changes as `skipped` and rejected photos as `rejected`. It prints the photo ID and rejection reason. Automatic processing skips previously rejected photos for the same model version.
+- Treat embeddings and photos as sensitive data. Limit access to the database and backups.
 
-### تست یکپارچه
+### Integration tests
 
-`./omni integration` یک پروژه Compose جدا با دیتابیس موقت در حافظه و بدون انتشار پورت می‌سازد. تست شامل ورود، مدیریت گروه و فرد، رد تصاویر بدون چهره، اجرای SFace با نقاط مصنوعی روی تصویر آزمایشی، درج بردار، تطبیق، کنترل ثبت تکراری رویداد، اجرای مجدد، تعارض نسخه و حذف وابسته است. هنگام خروج سرویس‌های تست جمع می‌شوند. این تست دقت تشخیص روی تصویر واقعی را اندازه نمی‌گیرد.
+`./omni integration` creates a separate Compose project with a temporary in-memory database and no published ports. It covers sign-in, group and person management, rejection of images without faces, SFace inference with synthetic landmarks, embedding insertion, matching, duplicate event suppression, repeated runs, revision conflicts and cascading deletion. Test services are removed on exit. Evaluating recognition accuracy requires real, labeled images.
 
-## پایش آزمایشی تردد
+## Experimental attendance monitoring
 
-قبل از ارتقا از دیتابیس روشن با `./omni backup` پشتیبان بگیرید. پس از تست یکپارچه و اجرای نسخه جدید، دوربین‌های مجاز و افراد را در پنل ثبت کنید.
+Back up the running database with `./omni backup` before upgrading. Run the integration tests, start the new version and register authorized cameras and people in the panel.
 
 ```bash
 ./omni monitor
 ```
 
-فرمان پایش در پیش‌زمینه اجرا می‌شود و با Ctrl+C متوقف می‌شود. تنها یک پایشگر برای هر دیتابیس اجرا می‌شود. از پنل متصل به سرور، «Attendance and reports»، «رویدادهای اخیر» و سپس «تازه‌سازی» را بزنید تا ۱۰۰ مورد اخیر را به وقت تهران ببینید.
+The monitor runs in the foreground. Press Ctrl+C to stop it. Only one monitor can run per database. In **Attendance and reports**, open recent events and refresh to see the latest 100 entries in Tehran time.
 
-- پایشگر برای هر دوربین در هر لحظه یک کار در صف اجرا دارد. تعداد کارهای موازی با `MONITOR_WORKERS` (پیش‌فرض ۳، بازهٔ ۱ تا ۱۶) و ظرفیت `PREVIEW_LIMIT` محدود می‌شود. `OMNIEYE_WORKERS` تعداد رشته‌های پردازش تصویر را تعیین می‌کند.
-- وقتی دوربین‌ها در ظرفیت پخش جا می‌شوند، پایشگر برای هر دوربین از اتصال پخش مشترک استفاده می‌کند. در حالت سرریز، نیمهٔ صحیح ظرفیت به اولین دوربین‌ها به ترتیب شناسه اختصاص می‌یابد. بقیه از تک‌تصویر یا پیش‌نمایش موجود استفاده می‌کنند. فاصلهٔ هدف پس از اتمام کار به‌ترتیب ۰٫۲۵ و ۲ ثانیه است. تأخیر شبکه، صف و پر شدن ظرفیت زمان واقعی را بیشتر می‌کند. اتصال پخش پس از ۴ ثانیه بی‌استفاده بودن ممکن است بسته شود.
-- در داشبورد و پایشگر، فریم تکراری با هش JPEG و سپس تغییر موضعی در تصویر خاکستری یک‌هشتم بررسی می‌شود. تغییر حداقل ۵ پیکسل در یک بلوک ۸×۸ با اختلاف روشنایی حداقل ۱۲ (برای تأیید ۷) باعث اجرای مدل می‌شود. مقایسه با آخرین تصویر تحلیل‌شده است. حرکت خیلی کوچک یا نور کم ممکن است از دست برود. فریم ثابت تأیید مستقل برای ثبت تردد نیست. داشبورد در این حالت فقط کادرهای قبلی را بازمی‌گرداند. تغییر نسخهٔ دوربین، فهرست مرجع یا قطع ارتباط موجب ارزیابی مجدد می‌شود.
-- ByteTrack در پایشگر برای پیگیری چهره‌ها استفاده می‌شود. شناسهٔ مسیر به‌تنهایی مجوز ثبت تردد نیست. پس از تأیید، برای حداکثر دو ثانیه تطبیق تکراری همان برش در همان زون کنار گذاشته می‌شود. بین نمونه‌های یک نوبت، برش بزرگ‌تر، روشن‌تر و واضح‌تر با فریم اصلی خودش برای آرشیو انتخاب می‌شود.
-- کش بردارهای ثبت‌شده در حافظهٔ هر پردازشگر با بررسی نسخهٔ فرد و شناسهٔ عکس حداکثر یک بار در ثانیه تازه می‌شود. عکس‌ها و بردارهای پایگاه داده مرجع اصلی هستند. پایشگر هر دقیقه تعداد فریم‌های تحلیل‌شده و ردشده را برای وضعیت‌های فعلی در لاگ چاپ می‌کند.
-- مرکز مستطیل چهره باید داخل زون باشد. در هم‌پوشانی اولین زون در فهرست ملاک است. برای زون‌های یک دوربین نام متمایز انتخاب کنید. بدون زون کل تصویر بررسی می‌شود.
-- حد تشخیص صورت در تصویر زنده ۰٫۸۰ و در ثبت عکس ۰٫۹۰ است. اگر صورت به چپ یا راست چرخیده باشد و بالاترین شباهت به حد نصاب نرسد، نسخهٔ آینه‌ای برش هم‌تراز صورت هم بررسی می‌شود. فاصله از نفر دوم با احتساب نتایج هر دو نما محاسبه می‌شود. برای ثبت فرد، دو نمای سه‌رخ با هر دو چشم قابل مشاهده و یک عکس از زاویهٔ معمول دوربین ورودی مفید است.
-- تطبیق با بیشترین شباهت کسینوسی بین عکس‌های هر فرد در نسخه جاری انجام می‌شود. مقدار پیش‌فرض MATCH_THRESHOLD در .env برابر ۰٫۵۵ و حداقل اختلاف با نفر دوم ۰٫۰۵ است. این مقادیر آزمایشی‌اند. پیش از اتکا به گزارش‌ها، خطای پذیرش و رد را با تصاویر مجاز در شرایط محل بررسی کنید.
-- برای ثبت تردد، همان فرد با همان نسخهٔ پروفایل باید در دو نمونه از حداکثر سه نمونه در همان زون تطبیق بگیرد. نمونهٔ اول باید دست‌کم یک چهره در محدوده داشته باشد. فقط اگر فردی در یکی از دو نمونه تطبیق بگیرد و در دیگری تطبیق نگیرد، نمونهٔ سوم درخواست می‌شود. امتیاز کمتر دو تطبیق ثبت می‌شود. برای ترکیب فرد، دوربین، نقش و نام زون تا ۶۰ ثانیه ثبت تکراری انجام نمی‌شود. حضور طولانی ممکن است پس از آن دوباره ثبت شود. نوع ورود، خروج یا حضور از نقش دوربین می‌آید و جهت حرکت اندازه‌گیری نمی‌شود.
-- تصویر زنده و بردار چهره‌های ناشناس در جدول رویداد ذخیره نمی‌شوند. زمان ثبت، شناسه فرد، مشخصات دوربین، زون، نسخه مدل و شباهت ذخیره می‌شوند. نام فعلی فرد در گزارش می‌آید. حذف دوربین رویدادهای قبلی را حفظ می‌کند. حذف فرد رویدادهای او را هم حذف می‌کند.
+### Scheduling and frame processing
 
-## گزارش ورود و خروج
+- Each camera has at most one outstanding job. `MONITOR_WORKERS` (default 3, range 1–16) and `PREVIEW_LIMIT` bound concurrency. `OMNIEYE_WORKERS` controls image-processing threads.
+- When capacity allows, every camera uses a shared stream. Otherwise, the first cameras in ID order receive half the available slots, rounded down. Others use snapshots or existing previews. Target delays after job completion are 0.25 seconds for persistent streams and 2 seconds for other cameras. Network latency, queues and full capacity can extend these intervals. Streams may close after four idle seconds.
+- The dashboard and monitor compare JPEG hashes, then check local changes in a grayscale image at one-eighth resolution. A change in at least five pixels in an 8×8 block with a brightness difference of at least 12 (7 during confirmation) triggers analysis. Comparison uses the last analyzed frame. Subtle movement or poor lighting can cause missed detections. The system can periodically recheck a stationary subject on a new JPEG. An identical frame cannot independently confirm attendance. The dashboard reuses cached boxes. Camera revisions, gallery changes and disconnects trigger reevaluation.
+- ByteTrack links faces between samples. A track ID alone cannot authorize an event. After confirmation, repeated matching of the same crop in the same zone can be skipped for up to two seconds. Archive selection favors larger, brighter, sharper crops and retains the corresponding original frame.
+- Each worker refreshes its in-memory embedding cache at most once per second using person revisions and photo IDs. PostgreSQL holds the authoritative photos and embeddings. The monitor logs analyzed and skipped frame counts for current camera states every minute.
 
-در پنل متصل به سرور «Attendance and reports» و سپس «Attendance report» را باز کنید. بازه از ابتدا تا انتهای روزهای انتخابی به وقت تهران است. تاریخ را از تقویم مرورگر انتخاب کنید. تاریخ میلادی با ترتیب روز، ماه و سال زیر فیلد و در گزارش نمایش داده می‌شود. نام و گروه فعلی فرد برای فیلتر و نمایش استفاده می‌شود.
+### Matching and event rules
 
-- با «نمایش گزارش» خلاصه روزانه، ریز رویدادها و مجموع زمان حضور همه افراد در بازه را ببینید. گزارش فقط روزهای دارای رویداد را نشان می‌دهد. شمارنده نیاز به بررسی به ازای هر فرد و روز جدا محاسبه می‌شود.
-- هر ورود با اولین خروج بعدی همان فرد در همان روز جفت می‌شود. فاصله میان دو نوبت محاسبه نمی‌شود. ورود تکراری زمان شروع را تغییر نمی‌دهد. رویداد «حضور» به‌تنهایی مدت حضور ایجاد نمی‌کند.
-- برای ورود یا خروج بدون جفت و ورود تکراری، برچسب «نیاز به بررسی» نمایش داده می‌شود. نوبت عبوری از نیمه‌شب به‌صورت خودکار جفت نمی‌شود. برای این موارد ریز رویدادها را بررسی کنید.
-- «دریافت Excel» تمام صفحه‌های گزارش فعلی را در دو برگه راست‌به‌چپ یک فایل xlsx ذخیره می‌کند. ستون عددی دقیقه حضور برای جمع‌زدن در نظر گرفته شده است. اگر تعداد رویدادها بیشتر از ۲۰ هزار باشد، بازه یا فیلتر را محدود کنید. سرور گزارش ناقص برنمی‌گرداند.
+- The center of a face box must fall inside an attendance zone. The first zone in list order wins if zones overlap. Give zones distinct names per camera. With no zones, the entire image qualifies.
+- The face detection threshold is 0.80 for live frames and 0.90 for enrollment. For a face turned left or right, a below-threshold best match can trigger a second check using a mirrored aligned crop. The runner-up margin includes results from both views. Include left and right three-quarter portraits with both eyes visible and a photo from the usual entrance camera angle.
+- Matching uses each person's highest cosine similarity across photos for the current model version. The default `MATCH_THRESHOLD` in `.env` is 0.55. The best match must lead the runner-up by at least 0.05. These values are experimental. Evaluate false accepts and false rejects with authorized images under local conditions before relying on reports.
+- The same person and profile revision must match in the same zone in two of up to three samples. The first sample must contain a face in range. A third sample is requested only when a person matches in exactly one of the first two samples. The event stores the lower of the two matching scores.
+- Duplicate events for the same person, camera, role and zone name are suppressed for 60 seconds. A longer stay may produce another event. The camera role determines entry, exit or presence. The system does not measure direction of travel.
+- Events store the timestamp, person ID, camera details, zone, model version and similarity. The event table excludes live images and unknown face embeddings. Reports use the person's current name. Deleting a camera preserves past events. Deleting a person removes that person's events.
 
-## شیفت‌های کاری
+## Attendance reports
 
-در «Attendance and reports» وارد «Shift schedules» شوید. نام، بازه تاریخ، روزهای شروع، ساعت‌ها، مهلت ورود و اعضا را مشخص کنید. می‌توانید فهرست را با گروه محدود کنید و «انتخاب فهرست فعلی» را بزنید. برنامه برای افراد انتخاب‌شده ذخیره می‌شود. تغییر اعضای گروه، برنامه ذخیره‌شده را تغییر نمی‌دهد.
+Open **Attendance and reports → Attendance report**. Choose dates using the browser calendar. The range includes both full days in Tehran time. The panel displays Gregorian dates in day, month, year order. Filters and results use each person's current name and group.
 
-- ساعت‌ها به وقت تهران هستند. پایان قبل از شروع یعنی شیفت تا روز بعد ادامه دارد. روز هفته و تاریخ گزارش بر اساس شروع شیفت‌اند. هر نفر در هر روز حداکثر یک شروع شیفت دارد. شیفت‌های هم‌پوشان مجاز نیستند.
-- بازه برنامه حداکثر ۳۶۶ روز و حاصل‌ضرب تعداد روزهای بازه در تعداد افراد حداکثر ۲۰۰ هزار است. ویرایش یا حذف برنامه روی گزارش گذشته همان برنامه هم اثر دارد. رویدادهای اصلی دوربین حفظ می‌شوند.
-- «Shift report» با فیلترهای تاریخ، فرد و گروه فعلی در دسترس است. Excel دو برگه برای کارکرد و زمان‌های عددی به دقیقه دارد. حداکثر ۲۰ هزار ردیف رویداد و شیفت بدون رویداد در هر درخواست پردازش می‌شود.
-- پنجره بررسی حداکثر دو ساعت پیش از شروع تا دو ساعت پس از پایان است. اگر فاصله با شیفت مجاور کمتر از چهار ساعت باشد، مرز در نیمه فاصله تعیین می‌شود. خروج روی مرز به شیفت پیشین و ورود روی مرز به شیفت بعدی تعلق دارد.
-- پس از بسته شدن پنجره، حضور از مجموع جفت‌های ورود و خروج محاسبه می‌شود. تأخیر از اولین ورود پس از کسر مهلت و تعجیل از آخرین خروج تا پایان شیفت به دست می‌آید. اضافه‌کاری مجموع حضور ثبت‌شده بیرون ساعات برنامه در پنجره بررسی است. فاصله بین دو نوبت محاسبه نمی‌شود.
-- شیفت ناتمام، رویداد تکراری یا ناقص، مشاهده صرف حضور و تردد کاملاً خارج از شیفت وارد جمع ساعات نمی‌شوند. نبود رویداد پس از بسته شدن پنجره با عنوان «غیبت احتمالی» می‌آید. خرابی دوربین و تأیید اضافه‌کاری در این نسخه لحاظ نمی‌شوند. موارد مشکوک را با رویدادهای اصلی بررسی کنید.
+- Generate the report for daily summaries, event details and total time per person. Only days with events appear. Review counts are calculated separately for each person and day.
+- Each entry pairs with the next exit for the same person on the same day. Breaks between sessions are excluded. A repeated entry keeps the original start time. A presence event alone contributes no duration.
+- Unpaired entries, unpaired exits and repeated entries require review. Check event details for visits across midnight because the daily report does not pair them automatically.
+- Excel export includes all pages of the current report in two worksheets. The numeric attendance column contains minutes for summation. If the result exceeds 20,000 events, narrow the date range or filters. The server rejects oversized reports to avoid returning incomplete results.
 
-## تقویم و اصلاحات
+## Shift schedules
 
-در «Attendance and reports» زبانه «تقویم و اصلاحات» را باز کنید. مدیر عنوان تعطیلی یا دلیل تغییر را وارد می‌کند. سوابق بر اساس بازه و فرد انتخابی نمایش داده می‌شوند. برای لغو هر تغییر دکمه همان ردیف را بزنید. زمان ثبت و لغو به وقت تهران در سوابق باقی می‌ماند. حساب مدیر مشترک است و نام کاربر جداگانه ثبت نمی‌شود.
+In **Attendance and reports → Shift schedules**, set the name, dates, start weekdays, hours, arrival grace period and members. Filter by group and select the current list to assign multiple people. Later group membership changes leave saved assignments intact.
 
-- تعطیلات رسمی را مدیر برای همه ثبت می‌کند. تقویم تعطیلات خودکار نیست. مرخصی و مأموریت تمام‌روز برای یک فرد اعمال می‌شوند و بر تعطیلی عمومی اولویت دارند. بازه شامل هر دو تاریخ و حداکثر ۳۶۶ روز است. هر روز جداگانه لغو می‌شود. در صورت تداخل ثبت شخصی با ثبت شخصی یا تعطیلی با تعطیلی، کل درخواست رد می‌شود.
-- وضعیت تقویمی به تاریخ شروع شیفت تعلق می‌گیرد. در گزارش شیفت و Excel، این موارد از غیبت و جمع ساعت کار کنار گذاشته می‌شوند. تردد هم‌زمان در آن شیفت برای بررسی علامت می‌خورد. تعداد نمایش‌داده‌شده فقط شیفت‌های برنامه‌ریزی‌شده را شامل می‌شود. گزارش روزانه همچنان زمان‌های ورود و خروج را نشان می‌دهد.
-- برای تردد جاافتاده، فرد، روز، ساعت و نوع تردد را مشخص کنید. برای اصلاح یا کنار گذاشتن یک رویداد دوربین، ابتدا فرد و روز و سپس رویداد اصلی را انتخاب کنید. اصلاح ساعت در همان روز انجام می‌شود. برای تغییر مجدد ابتدا اصلاح قبلی را لغو کنید.
-- «رویدادهای اخیر» اطلاعات اصلی دوربین را نشان می‌دهد. گزارش‌های تردد و شیفت و خروجی Excel اصلاحات فعال را اعمال می‌کنند. در ریز رویدادها ثبت و اصلاح دستی با عنوان جداگانه و بدون امتیاز شباهت مشخص می‌شوند. برای دیدن نتیجه، گزارش را دوباره بگیرید. حذف فرد، سوابق شخصی اصلاحات و تقویم او را هم حذف می‌کند.
+- Times use Tehran local time. An end earlier than the start indicates an overnight shift. The shift start determines the weekday and reporting date. Each person can start one shift per day. Shifts cannot overlap.
+- A schedule spans up to 366 days. The number of days multiplied by the number of people cannot exceed 200,000. Editing or deleting a schedule affects its historical reports while preserving original camera events.
+- **Shift report** supports filters for date, person and current group. The two-sheet Excel export includes numeric durations in minutes. Each request processes at most 20,000 event rows and shifts without events combined.
+- The review window spans up to two hours before and after the shift. When adjacent shifts are less than four hours apart, the midpoint divides their windows. An exit at the boundary belongs to the earlier shift and an entry to the later shift.
+- After the window closes, attendance is the sum of paired entry and exit periods. The first entry determines lateness after the grace period. The last exit determines early departure. Overtime includes recorded presence within the review window but outside scheduled hours. Breaks are excluded.
+- Unfinished shifts, repeated or incomplete events, presence-only records and attendance entirely outside the shift are excluded from totals. A closed window with no events indicates possible absence. The calculation does not account for camera outages or overtime approval. Review questionable cases against the original events.
 
-### مرکز هشدارها
+## Calendar and corrections
 
-در پنل متصل، زنگ هشدار هر ۳۰ ثانیه به‌روز می‌شود. اعلان کوتاه برای موارد تازه در پنل باز نمایش داده می‌شود. فیلتر و علامت‌گذاری خوانده‌شده برای هر حساب در همان مرورگر در دسترس است. این فهرست وضعیت فعلی را نشان می‌دهد و آرشیو دائمی نیست.
+Open the calendar and corrections tab under **Attendance and reports**. Enter a holiday title or reason for each change. Filter history by date range and person. Cancel a change from its row. History retains creation and cancellation times in Tehran time. The shared administrator account cannot distinguish individual operators.
 
-- همه نقش‌ها تا ۵۰۰ هشدار شیفت‌های امروز تهران و دو روز قبل را می‌بینند. اولین ورود بعد از مهلت، تأخیر محسوب می‌شود. نبود هیچ ترددی پس از بسته شدن بازه بررسی، غیبت احتمالی است. اصلاحات دستی و استثناهای تقویم اعمال می‌شوند. قبل از نتیجه‌گیری، وضعیت پایش را بررسی کنید.
-- هشدار دوربین برای مدیر و دوربین‌های فعال RTSP است. پس از اجرای برنامه با `./omni run`، پایش را با `./omni monitor` در ترمینال جدا روشن نگه دارید. اگر بیش از سه دقیقه نتیجه نرسد، وضعیت نامطمئن است. سه خطای دریافت تصویر 502 یا 504 هشدار قطع تصویر ایجاد می‌کند و دریافت موفق آن را رفع می‌کند.
-- در صورت نبود تطبیق قابل اعتماد در دو تصویر از یک محدوده، آخرین هشدار آن دوربین تا ۲۴ ساعت نمایش داده می‌شود. تکرارها تا پنج دقیقه ادغام می‌شوند. این هشدار هویت فرد یا عبور او را تأیید نمی‌کند. هشدار عکس جداگانه ندارد. تصاویر پایش در آرشیو چهره‌ها ذخیره می‌شوند.
+- Enter public holidays manually for everyone. Full-day leave and business trips apply to one person and take precedence over public holidays. Ranges include both dates and span up to 366 days. Cancel individual days separately. Conflicting personal entries or overlapping public holidays cause the entire request to fail.
+- Calendar status applies to the shift start date. Shift reports and Excel exclude these exceptions from absence and work totals. Attendance during an exception is flagged for review. Counts cover scheduled shifts only. Daily reports still show entries and exits.
+- To add a missing event, choose the person, date, time and event type. To correct or exclude a camera event, choose the person and day, then select the original event. Time changes must stay on the same day. Cancel an existing correction before replacing it.
+- Recent events show original camera data. Attendance reports, shift reports and Excel exports apply active corrections. Event details distinguish manual additions and corrections and omit similarity scores for them. Regenerate reports to see changes. Deleting a person also removes their personal calendar and correction history.
 
-### نظارت زنده
+### Alerts
 
-مدیر در تب «نظارت» پخش و تشخیص خودکار دوربین‌های فعال RTSP صفحهٔ جاری را می‌بیند. سایدبار تا ۳۰ تصویر برش‌خورده از همان فریم‌های تحلیل‌شده، زمان بررسی به وقت تهران، نام دوربین و نتیجه را نشان می‌دهد. نام و امتیاز شباهت نتیجهٔ تطبیق هستند. «ناشناس» یعنی تطبیق معتبر پیدا نشده و «عکس مرجع آماده نیست» یعنی فهرست مرجع خالی است. تطبیق مجدد یک فرد در همان دوربین طی ۱۰ ثانیه تصویر قبلی او را به‌روز می‌کند. برای یک چهرهٔ ناشناس در یک حضور پیوسته، اولین تصویر در فهرست باقی می‌ماند.
+The notification bell refreshes every 30 seconds. New items trigger a brief in-panel notification. Filters and read status are local to each account in the current browser. The list shows current conditions.
 
-فهرست در حافظهٔ صفحه تا پاک کردن دستی یا خروج از تب نظارت می‌ماند. توقف پخش، توقف تشخیص و جابه‌جایی بین صفحات دوربین‌ها فهرست را پاک نمی‌کند. این نما رویداد تردد ثبت نمی‌کند و به اجرای جداگانهٔ monitor وابسته نیست.
+- All roles can see up to 500 shift alerts for today and the previous two days in Tehran. Arrival after the grace period counts as late. No events after the review window closes indicates possible absence. Manual corrections and calendar exceptions apply. Check monitoring health before drawing conclusions.
+- Administrators see alerts for active RTSP cameras. After `./omni run`, keep `./omni monitor` running in another terminal. More than three minutes without results makes the alert status uncertain. Three image retrieval failures with HTTP 502 or 504 trigger a video outage alert. A successful frame clears it.
+- Two images from the same zone without a reliable match can trigger an unmatched-face alert. The latest alert per camera remains visible for up to 24 hours. Repeats within five minutes are grouped. An alert alone confirms neither identity nor passage. Alerts have no dedicated photos. Face archiving is configured separately.
 
-### آرشیو چهره‌ها و چیدمان نظارت
+### Live monitoring
 
-در پنل متصل، مدیر می‌تواند در «آرشیو چهره‌ها» با بازهٔ تاریخ میلادی به وقت تهران، نام یا شناسهٔ دوربین، نام یا شناسهٔ فرد و وضعیت تطبیق جست‌وجو کند. با انتخاب هر عکس، فریم کامل همان لحظه و کادر چهره دیده می‌شود. «افزودن به افراد» عکس بدون تطبیق را به‌عنوان اولین عکس فرم فرد جدید قرار می‌دهد. نام و عکس‌های تکمیلی را بررسی و سپس ذخیره کنید.
+Administrators can open **Monitoring** to play and analyze active RTSP cameras on the current page. The sidebar holds up to 30 face crops from analyzed frames, with Tehran time, camera name and match result. Names and scores are suggested matches. An unknown result means no valid match was found. A missing reference gallery means no enrolled photos are ready.
 
-هنگام تشخیص در تب نظارت، تصویر کامل و برش چهره‌ها در PostgreSQL نگهداری می‌شوند. برای آرشیو در زمان بسته بودن پنل، پایشگر را با `./omni monitor` فعال نگه دارید. پایشگر نمونه‌های متغیر را در محدوده‌های تعیین‌شده بررسی می‌کند. فریم کامل ممکن است خارج از محدوده را نیز نشان دهد. در هر نمونه حداکثر ۱۰ چهره ثبت می‌شود. تطبیق تکراری فرد شناخته‌شده در همان دوربین تا ۳۰ ثانیه ادغام می‌شود. برای افراد ناشناس، پنل و پایشگر از آخرین بردار چهره در همان دوربین و نسخهٔ تنظیمات آن استفاده می‌کنند. حداقل شباهت کسینوسی ۰٫۵۵ است. هر تطبیق مهلت ۶۰ ثانیه را تمدید می‌کند. پس از ۶۰ ثانیه بدون تطبیق، مشاهدهٔ بعدی عکس جدید دارد. نور، زاویه و فاصلهٔ زیاد بین نمونه‌ها می‌توانند نتیجه را تغییر دهند. اگر چهرهٔ دیگری ثبت شود، چهرهٔ تکراری هم ممکن است در تصویر کامل دیده شود.
+A repeat match for the same person and camera within ten seconds updates the previous image. For an unknown face during continuous presence, the first image stays in the list. The list remains in page memory until manually cleared or until you leave Monitoring. Pausing video, stopping recognition or changing camera pages preserves it. This view runs independently of the monitor command and records no attendance events.
 
-بردار موقت در جدول UNLOGGED به نام unknown_tracks قرار می‌گیرد. سرویس API هر ۳۰ ثانیه ردیف‌های منقضی را پاک می‌کند. در زمان خاموشی سرویس، پاک‌سازی تا راه‌اندازی مجدد عقب می‌افتد. حذف فریم اصلی نیز ردیف مربوط را حذف می‌کند. دستور `./omni backup` داده‌های این جدول را کنار می‌گذارد. برای اعمال تغییرات، اپ و پایشگر را با هم به‌روز کنید. این آرشیو همهٔ فریم‌های ویدیو را شامل نمی‌شود.
+### Face archive and monitoring layouts
 
-مدت پیش‌فرض ۷ روز و قابل تنظیم از ۱ تا ۳۶۵ روز است. پاک‌سازی هنگام راه‌اندازی و هر ۱۵ دقیقه اجرا می‌شود. کاهش زمان نگهداری با تأیید مدیر فوراً داده‌های منقضی را حذف می‌کند. حذف یک فریم همهٔ چهره‌های آن را حذف می‌کند. پاک کردن سایدبار، حذف دوربین یا حذف فرد آرشیو را پاک نمی‌کند. تصاویر آرشیو در پشتیبان‌های پایگاه داده نیز وجود دارند.
+Administrators can search **Face archive** by Gregorian date range in Tehran time, camera name or ID, person name or ID and match status. Select a crop to view the full frame and face box. Add an unmatched photo to a new person's form, verify the name and additional photos, then save.
 
-در «نظارت» ظرفیت هر صفحه را از ۱، ۴، ۹ و ۱۶ انتخاب کنید. چیدمان با اندازهٔ نمایشگر تطبیق می‌یابد. سقف واقعی تابع PREVIEW_LIMIT است. دکمه ⛶ روی هر دوربین آن را تمام‌صفحه می‌کند. کادر سبز و قرمز به ترتیب تطبیق و نبود تطبیق را در آخرین نمونه نشان می‌دهند. پردازش نوبتی است و ممکن است کادر از حرکت فرد عقب بماند. برای بازبینی دقیق از تصویر آرشیو استفاده کنید.
+When archiving is enabled, Monitoring stores full frames and face crops in PostgreSQL. Run `./omni monitor` to archive while the panel is closed. The monitor examines changing samples in configured zones. A full frame can include areas outside the selected zone. Each sample stores up to ten faces.
 
-### مدیریت تعداد زیاد دوربین
+- Repeat matches for a known person on the same camera are grouped for 30 seconds. For unknown faces, the panel and monitor compare the latest embedding for the same camera and configuration revision at a minimum cosine similarity of 0.55. Each match renews a 60-second window. After 60 seconds without a match, the next sighting creates a new photo. Lighting, pose and long sampling gaps affect grouping. A repeated face may still appear in a full frame saved for someone else.
+- Temporary embeddings reside in the unlogged `unknown_tracks` table. The API deletes expired rows every 30 seconds. Cleanup resumes after service downtime. Deleting the source frame also removes its associated row. `./omni backup` excludes this table's data. Upgrade the app and monitor together. The archive contains selected frames only.
+- Retention defaults to seven days and can be set from 1 to 365 days. Cleanup runs on startup and every 15 minutes. Confirming a shorter retention period immediately removes expired data. Deleting a frame removes all faces in it. Clearing the sidebar or deleting a camera or person leaves archived images intact. Database backups include archived images.
+- Choose 1, 4, 9 or 16 cameras per page. The layout adapts to screen size and `PREVIEW_LIMIT`. Use the expand button for full-screen video. Green and red boxes indicate matched and unmatched faces in the latest sample. Round-robin processing can lag behind movement. Use archived images for precise review.
 
-در «دوربین‌ها» روی جست‌وجو بزنید یا کلید / را فشار دهید. نام، شناسه، نشانی، نقش و محدوده‌ها با ارقام فارسی و لاتین قابل جست‌وجو هستند. تب‌ها تعداد نتایج هر وضعیت را بعد از فیلتر نشان می‌دهند. برای مرتب‌سازی در نمای لیستی روی سرستون بزنید. تعداد ردیف در صفحه بین ۱۰، ۲۵، ۵۰ و ۱۰۰ قابل انتخاب است.
+### Managing large camera inventories
 
-کلید فعال‌سازی همان لحظه تنظیمات را اعمال می‌کند. فعال بودن به معنی اتصال موفق نیست. دکمهٔ پخش برای دوربین شبکهٔ فعال پیش‌نمایش را آغاز می‌کند. وب‌کم با اجازهٔ مرورگر روشن می‌شود. در فرم افزودن، «ذخیره و افزودن بعدی» نوع، نقش و وضعیت را نگه می‌دارد و نام، تصویر، محدوده‌ها و نشانی را خالی می‌کند. تعداد ردیف‌ها مستقل از ظرفیت پخش زنده است.
+In **Cameras**, click search or press `/`. Search by name, ID, address, role or zone using Persian or Latin digits. Status tabs show filtered counts. Select a column heading to sort the list. Choose 10, 25, 50 or 100 rows per page.
 
-### آزمایش عملکرد روی سرور
+The activation switch applies immediately. An active camera may still be unreachable. The play button starts a network preview for an active camera. Webcams require browser permission. Saving and adding another camera keeps the type, role and activation state while clearing the name, image, zones and address. List size is independent of preview capacity.
 
-برای بارگذاری کد جدید، `./omni run` و سپس در یک ترمینال جدا `./omni monitor` را اجرا کنید. قبل از شروع پایشگر جدید نمونهٔ قبلی را متوقف کنید. برای ۳۰ اتصال مشترک، `PREVIEW_LIMIT=30` نیاز است، اما ابتدا با تعداد کم مصرف CPU، کیفیت تشخیص و زمان ثبت ورود را بسنجید. پخش زنده همچنان نیاز به رمزگشایی دارد.
+### Server performance tests
 
-پیش‌فرض SFace روی OpenCV است. برای مقایسه روی CPU اینتل، `SFACE_BACKEND=openvino` را در فایل محلی `.env` قرار دهید و سرویس‌ها را بازسازی کنید. هنگام شروع، خروجی یک ورودی آزمایشی با OpenCV مقایسه می‌شود. در صورت ناسازگاری، راه‌اندازی مدل خطا می‌دهد. برای بازگشت از `SFACE_BACKEND=opencv` استفاده کنید.
+Run `./omni run`, stop the previous monitor and start `./omni monitor` in a separate terminal. For 30 shared connections, set `PREVIEW_LIMIT=30`. Start with fewer cameras and measure CPU usage, recognition quality and entry recording delay. Live playback still requires decoding.
 
-برای مقایسهٔ زمان تشخیص چهره با یک مدل محلی مورد اعتماد YOLO5Face، مسیرها را به فایل ONNX و پوشهٔ نمونه‌های مجاز JPG یا PNG تنظیم کنید. مدل باید ورودی ۶۴۰×۶۴۰ و خروجی رمزگشایی‌شدهٔ `[1,N,16]` شامل مختصات مرکز و اندازه، امتیاز، ده مختصهٔ نقاط صورت و احتمال کلاس داشته باشد.
+SFace defaults to OpenCV. To compare performance on an Intel CPU, set `SFACE_BACKEND=openvino` in the local `.env` and rebuild. Startup compares a test input against OpenCV and fails model initialization on incompatible results. Restore `SFACE_BACKEND=opencv` to switch back.
+
+To benchmark face detection with a trusted local YOLO5Face model, supply the ONNX file and an authorized sample directory containing JPG or PNG images. The model must accept 640×640 input and produce decoded `[1,N,16]` output with center coordinates, dimensions, score, ten facial landmark coordinates and class probability.
 
 ```bash
 docker build --target encoder -t omnieye-benchmark .
@@ -292,62 +310,91 @@ docker run --rm --network none \
   python benchmark_faces.py /samples /model.onnx
 ```
 
-خروجی شامل میانه، صدک ۹۵، زمان پردازنده و میانگین تعداد تشخیص‌هاست. این آزمایش زمان اتصال به دوربین و تشخیص هویت را نمی‌سنجد. برای مقایسهٔ دقت، تصاویر برچسب‌دار و بررسی موارد اشتباه لازم است.
+The benchmark reports median and 95th-percentile latency, CPU time and average detection count. It excludes camera connection time and identity matching. Accuracy comparisons require labeled images and a review of incorrect detections.
 
-### تشخیص انسان و تغییر چیدمان
+### People detection and scene changes
 
-در Dashboard یا Live monitoring، گزینهٔ **People & objects** مستقل از Face recognition است. کادر آبی برای انسان و کادر زرد برای اشیاست. امتیاز کنار کادر میزان اطمینان مدل به نوع شیء است. شناسایی حضور انسان به مشاهدهٔ صورت وابسته نیست و به‌تنهایی رویداد تردد نمی‌سازد. پایشگر پس‌زمینه نیز مستقل از کلیدهای نمای زنده کار می‌کند.
+**People & objects** operates independently of **Face recognition** in the live view. Blue boxes identify people and yellow boxes identify objects. The score beside a box is the model's confidence in the object class. Detecting a person requires no visible face and creates no attendance event by itself. The background monitor operates independently of live view switches.
 
-مدل [NanoDet از OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet) در زمان ساخت با بررسی SHA-256 دریافت می‌شود. در تصویر تغییرکرده، مدل روی کل کادر با ورودی ۴۱۶×۴۱۶ اجرا می‌شود. محدوده‌های ثبت تردد برای این بخش اعمال نمی‌شوند. فقط کلاس‌های شناخته‌شدهٔ مدل قابل گزارش هستند. تشخیص شیء کوچک یا دور، نور کم و تفکیک اشیای هم‌شکل ممکن است خطا داشته باشد.
+The build downloads [NanoDet from OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/object_detection_nanodet) and verifies its SHA-256 checksum. On changed frames, the model processes the whole image at 416×416 regardless of attendance zones. It recognizes only its trained classes. Small or distant objects, low light and similar-looking items can cause errors.
 
-- اولین تحلیل برای هر نسخهٔ دوربین، مرجع اشیا را در جدول scene_state می‌سازد. پس از تأیید تغییر، موقعیت جدید مرجع بعدی می‌شود. برای شروع مجدد از آیکن Reset scene reference کنار نام دوربین استفاده کنید. بازنشانی، تاریخچه را حذف نمی‌کند.
-- برای اشیای هم‌نوع از نزدیک‌ترین مرکز استفاده می‌شود. جابه‌جایی با فاصلهٔ حداقل ۰٫۰۶۵ در مختصات نرمال‌شده، اضافه شدن و حذف پس از حداقل دو ثانیه و مشاهدهٔ مجدد گزارش می‌شوند. در تصویر ثابت از نتیجهٔ قبلی استفاده می‌شود. اگر فردی قسمت قابل‌توجهی از شیء را بپوشاند، اعلام تغییر به تعویق می‌افتد. جابه‌جایی تخمین مکانی است و تعویض دو شیء یکسان لزوماً تشخیص داده نمی‌شود.
-- هشدار Person detected هنگام شروع حضور یک یا چند نفر صادر می‌شود. پس از پنج ثانیه خالی بودن کادر، هشدار حضور دوباره فعال می‌شود. این هشدار شمارش تک‌تک ورودها نیست.
-- در Alerts، فیلترهای People detected و Object changes فقط برای مدیر قابل مشاهده‌اند. ۲۰۰ هشدار آخر در ۲۴ ساعت اخیر نمایش داده می‌شود. موقعیت‌ها درصد فاصله از چپ و بالای تصویرند. هشدارها هر ۳۰ ثانیه تازه می‌شوند. این بخش عکس یا بردار چهره ذخیره نمی‌کند. تنظیمات آرشیو چهره جداست.
+- The first analysis of each camera revision establishes a baseline in `scene_state`. A confirmed change becomes the next baseline. Use **Reset scene reference** beside the camera name to start over while keeping history.
+- Objects of the same class are paired by nearest center. A move of at least 0.065 in normalized coordinates, an addition or a removal requires another observation after at least two seconds. Unchanged frames reuse previous results. Significant occlusion by a person delays a change alert. Position estimates may miss swaps between identical objects.
+- **Person detected** fires when one or more people first appear. It resets after five seconds with nobody in the frame. It cannot count individual entries.
+- Only administrators see the **People detected** and **Object changes** alert filters. The panel displays the latest 200 alerts from the last 24 hours and refreshes every 30 seconds. Coordinates are percentages from the left and top of the image. Scene alerts store no face images or embeddings. Face archive settings apply separately.
 
-### پایش منابع و شبکه
+### Resource and network monitoring
 
-در پنل مدیر، Resources وضعیت دوربین‌های شبکه و شاخص‌های سرور را هر پنج ثانیه به‌روز می‌کند. ارتباط گره‌ها با سرویس OmniEye نمایش داده می‌شود. در این نمودار مسیر فیزیکی سوییچ‌ها و کابل‌ها مشخص نیست. با انتخاب All nodes همهٔ دوربین‌ها را ببینید. فیلتر وضعیت، جست‌وجوی نام یا IP و فیلتر موتور نیز در دسترس است.
+Open **Resources** as an administrator to view camera status and server metrics. Values refresh every five seconds. The graph shows logical connections to OmniEye. Physical switches and cable routes are outside its scope. Select **All nodes** to see every camera. Search by name or IP and filter by status or engine.
 
-- Active و Inactive وضعیت تنظیمات دوربین هستند. Online و Offline براساس آخرین گزارش پایشگر تعیین می‌شوند. اگر بررسی کمتر از ۴۵ ثانیه قبل در دسترس نباشد یا نتیجه قطعی نباشد، وضعیت Unverified است. وضوح تصویر مربوط به آخرین فریم پردازش‌شده است. مدل دستگاه فقط در صورت وجود در داده‌های ذخیره‌شده نمایش داده می‌شود.
-- درصد CPU و مصرف RAM از نمای لینوکس در /proc خوانده می‌شوند. شاخص دیسک مربوط به فایل‌سیستم ریشهٔ برنامه است. مصرف حافظهٔ کانتینر در صورت دسترسی به cgroup v2 جدا گزارش می‌شود.
-- در Docker محلی، دستور ./omni run آدرس IPv4 میزبان را از رابط‌های شبکه دریافت می‌کند. برای Docker راه دور یا تعیین IP خاص، در .env مقدار OMNI_SERVER_IPS را با یک یا چند آدرس جداشده با فاصله تنظیم کنید. اگر نشانی سرور مشخص نباشد، آدرس پنل و IP محیط اجرا با عنوان مجزا نمایش داده می‌شوند.
+- **Active** and **Inactive** describe configuration. **Online** and **Offline** reflect the latest monitor checks. **Unverified** means the result is inconclusive or there has been no check within 45 seconds. Resolution refers to the latest processed frame. The device model appears only when available in stored metadata.
+- CPU and RAM figures come from Linux `/proc` as visible to the application. Disk usage covers the application's root filesystem. Container memory is reported separately when cgroup v2 is available.
+- With local Docker, `./omni run` reads host IPv4 addresses from network interfaces. For remote Docker or a specific address, set `OMNI_SERVER_IPS` in `.env` to one or more space-separated IP addresses. If the server address is unavailable, the panel host and runtime IP appear under separate labels.
 
-### نمای سه‌بعدی ساختمان
+### 3D building view
 
-مدیر از Building view و سپس Edit maps می‌تواند چند نقشه با ساختمان‌های مستقل ایجاد کند. نقشهٔ اولیه چهار طبقه و یک حیاط دارد و نقاط نصب قبلی حفظ می‌شوند.
+Administrators can create multiple maps with independent buildings in **Building view → Edit maps**. The initial map has four floors and a courtyard. Existing camera positions are preserved.
 
-- برای نقشه یا ساختمان جدید، تعداد طبقات اولیه را در Floors in new buildings تنظیم کنید و + Map یا + Building را بزنید. موقعیت هر ساختمان با Position X و Position Y قابل تنظیم است.
-- برای هر ساختمان، با + Floor طبقه اضافه کنید. Duplicate یک نسخهٔ مستقل از پلان ایجاد می‌کند. با Raise و Lower ترتیب طبقات را تغییر دهید. نام طبقه و دوربین‌های آن با خودش جابه‌جا می‌شوند. هر ساختمان می‌تواند یک حیاط داشته باشد.
-- در شبکهٔ ۲۴ در ۱۴، قالب Rectangle، L، U یا Garden را انتخاب کنید یا با Empty از صفر شروع کنید. با Brush و Rectangle کف، دیوار، شیشه، مسیر، پله، میز، فضای سبز و درخت را بکشید. Erase سلول را کاملاً حذف می‌کند. برای برداشتن دیوار با حفظ زمین، همان نقطه را با Floor رنگ کنید.
-- با Preview site کل نقشه را سه‌بعدی ببینید. Alt و کشیدن برای چرخش و Shift و کشیدن برای جابه‌جایی است. Undo و Redo برای تغییرات پیش از Save maps در دسترس‌اند. قبل از حذف سطح دارای دوربین، دوربین را جابه‌جا کنید یا از نقشه بردارید. پس از ذخیره، نقشهٔ مورد نظر را در Building view انتخاب کنید.
+#### Design a site
 
-1. یک دوربین شبکه را از فهرست انتخاب کنید. اگر قبلاً جانمایی شده است، Move را بزنید.
-2. طبقه یا Courtyard را انتخاب کنید. روی سطح روشن کلیک کنید و Save position را بزنید. موقعیت روی سرور ذخیره می‌شود. Remove from map فقط نشانگر را حذف می‌کند.
-3. از All levels برای مرور کل ساختمان و از Live video برای مشاهدهٔ دوربین انتخاب‌شده استفاده کنید.
+1. Set **Floors in new buildings**, then select **+ Map** or **+ Building**. Adjust each building with **Position X** and **Position Y**.
+2. Use **+ Floor** to add a level or **Duplicate** to create an independent copy. **Raise** and **Lower** move a floor together with its name and cameras. Each building can have one courtyard.
+3. Choose **Rectangle**, **L**, **U** or **Garden** on the 24×14 grid, or start with **Empty**. Use **Brush** and **Rectangle** to draw floors, walls, glass, paths, stairs, desks, grass and trees. **Erase** removes the entire cell. Paint over a wall with **Floor** to keep the surface underneath.
+4. Select **Preview site** to see the entire map in 3D. Alt-drag to rotate and Shift-drag to pan. Use **Undo** and **Redo** before **Save maps**. Move or unplace cameras before deleting the surface beneath them. After saving, select the desired map in **Building view**.
 
-پایش هم‌زمان تمام دوربین‌های جانمایی‌شده به اجرای نسخهٔ به‌روز `./omni monitor` نیاز دارد. People detection برای تشخیص بدن و Face recognition برای نمایش نام افراد ثبت‌شده استفاده می‌شود. شناسایی در محدودهٔ دید دوربین انجام می‌شود و محل دقیق فرد در اتاق را مشخص نمی‌کند. فعال بودن آرشیو برای این نما لازم نیست.
+#### Place cameras and review sightings
 
-- سبز نشان‌دهندهٔ ارتباط اخیر، قرمز نشان‌دهندهٔ قطع ارتباط، خاکستری برای دوربین غیرفعال و زرد برای دوربین فعال بدون تأیید ارتباط اخیر است. وضعیت پایشگر پس از ۴۵ ثانیه بدون بررسی، نامشخص می‌شود.
-- پنل Recently seen آخرین تشخیص هر دوربین را در ۱۵ ثانیهٔ اخیر به وقت تهران نشان می‌دهد. دادهٔ موقت شامل شناسه‌ها و تعداد است و هر ۳۰ ثانیه رکوردهای منقضی پاک می‌شوند. این بخش تصویر یا بردار چهره ذخیره نمی‌کند. آرشیو و گزارش تردد تابع تنظیمات مستقل دوربین هستند.
+1. Select a network camera from the list. For a camera already on the map, select **Move**.
+2. Choose a floor or **Courtyard**. Click the highlighted surface and select **Save position** to store the location on the server. **Remove from map** removes only the marker.
+3. Use **All levels** for the building overview or **Live video** to open the selected feed.
 
-### انتخاب پردازش برای هر دوربین
+Run the latest `./omni monitor` to monitor all placed cameras simultaneously. **People detection** detects bodies and **Face recognition** provides names for enrolled people. A sighting locates someone within a camera's field of view. It cannot pinpoint their exact position in the room. This view works with face archiving disabled.
 
-در Cameras گزینهٔ Manage engines را باز کنید. هر ردیف یک دوربین شبکه است. با جست‌وجوی نام یا آدرس می‌توانید فهرست را محدود کنید. تیک بالای هر ستون فقط ردیف‌های قابل مشاهده را تغییر می‌دهد. Save changes همهٔ تغییرات انتخاب‌شده را با هم ذخیره می‌کند. در Edit هر دوربین نیز همین گزینه‌ها زیر Camera engines قرار دارند.
+| Marker | Meaning |
+|---|---|
+| Green | Recent connection confirmed |
+| Red | Connection lost |
+| Gray | Camera disabled |
+| Yellow | Active camera with no verified recent connection |
 
-- Face recognition برای شناسایی چهره و نسبت دادن حضور پشت میز به فرد است. خاموش کردن آن در پنل، Attendance و Face archive را نیز خاموش می‌کند. فعال کردن هر یک از این دو، تشخیص چهره را فعال می‌کند.
-- Attendance برای ثبت تردد توسط پایشگر پس‌زمینه و Face archive برای ذخیرهٔ تصاویر چهره است. خاموش کردن آرشیو، تصاویر قبلی را حذف نمی‌کند.
-- People detection نمایش بدن افراد و هشدار حضور را کنترل می‌کند. Object changes برای تشخیص و هشدار تغییر اشیاست. Desk occupancy برای محدوده‌های میز است و بدون شناسایی چهره، فقط پر یا خالی بودن را ثبت می‌کند. این سه قابلیت از مدل مشترک استفاده می‌کنند. با خاموش بودن هر سه، مدل اجرا نمی‌شود.
-- کلیدهای نمای زنده تنها روی همان نما اثر دارند و نمی‌توانند قابلیت خاموش در تنظیمات دوربین را فعال کنند. اگر همهٔ پردازش‌ها خاموش باشند، پیش‌نمایش دوربین فعال همچنان قابل مشاهده است. برای دوربین‌های فاقد تنظیمات، رفتار قبلی حفظ می‌شود. وب‌کم محلی فقط برای آزمایش در مرورگر است.
+Monitor status becomes unverified after 45 seconds without a check. **Recently seen** shows the latest detection per camera within the last 15 seconds, using Tehran time. Temporary records contain IDs and counts. Expired records are cleared every 30 seconds. The map stores no images or embeddings. Camera settings independently control archiving and attendance reports.
 
-### پایش میزها
+### Configure engines per camera
 
-در پنل مدیر، از Cameras دوربین شبکه را ویرایش کنید. برای دوربین فعال و ذخیره‌شده، تصویر زنده خودکار باز می‌شود. برای دوربین جدید پس از تأیید اتصال، Save camera and open live editor را بزنید. در Attendance zones یا Desk areas روی تصویر زنده بکشید و سپس Save camera را بزنید. در Desk areas برای هر صندلی نامی مجزا بدهید و محدوده‌ای دور بالاتنهٔ فرد نشسته رسم کنید. محدوده را روی سطح میز خالی یا راهرو نکشید. با Save camera ذخیره کنید. هر دوربین حداکثر ۱۲۸ محدودهٔ میز دارد که از Attendance zones مستقل هستند. تغییر نام، شناسه و سابقهٔ میز را حفظ می‌کند. حذف محدوده آن را از گزارش خارج می‌کند.
+Open **Cameras → Manage engines**. Each row represents a network camera. Filter the list by name or address. A column checkbox applies only to visible rows. **Save changes** commits all selected changes together. Individual camera settings offer the same controls under **Camera engines**.
 
-- برای پایش مداوم در زمان بسته بودن پنل، پایشگر پس‌زمینه را با `./omni monitor` فعال نگه دارید. در Live monitoring، فعال بودن People & objects نیز برای دوربین‌های در حال نمایش نمونه ثبت می‌کند. در فریم‌های ثابت از نتیجهٔ قبلی استفاده می‌شود.
-- ابتدا مرکز افقی کادر انسان در ارتفاع ۳۲٪ از بالای آن بررسی می‌شود. اگر بدن به میزی اختصاص نیابد، مرکز چهرهٔ تشخیص‌داده‌شده در محدوده نیز برای ثبت حضور کافی است. در نمای زنده برای استفاده از این قابلیت، تشخیص چهره و People & objects را با هم فعال کنید. اگر چند محدوده هم‌پوشانی داشته باشند، یک تشخیص فقط به نزدیک‌ترین مرکز اختصاص می‌یابد. تغییر وضعیت باید حداقل سه ثانیه پایدار بماند. اگر فاصلهٔ دو نمونه بیش از ۳۰ ثانیه شود، بازهٔ بدون داده جزو اشغال یا خالی بودن نیست.
-- Desk occupancy زمان اشغال، خالی بودن و نبود داده را در روز و ساعات انتخابی به وقت تهران نشان می‌دهد. ستون Live now مستقل از تاریخ گزارش است. درصد اشغال برابر زمان اشغال تقسیم بر مجموع زمان اشغال و خالی بودن است. برای حضور تأییدشده، شناسهٔ فرد نیز ذخیره می‌شود. برای گزارش میز عکس یا وکتور جدیدی ذخیره نمی‌شود. بازه‌هایی که آخرین مشاهدهٔ آن‌ها بیش از ۳۰ روز پیش است پاک می‌شوند.
-- در بخش People by desk نام فرد را انتخاب کنید. هر ردیف به یک فرد، میز و دوربین مربوط است. Timeline بازه‌های تشخیص چهره و خالی بودن میز را نشان می‌دهد. در نمای زنده نام آخرین فرد تأییدشده حداکثر تا ۳۰ ثانیه پس از آخرین تطبیق نمایش داده می‌شود.
-- At desk فاصلهٔ زمانی بین تطبیق‌های تکراری همان فرد روی همان میز را جمع می‌کند. برای تأیید حداقل دو مشاهده با فاصلهٔ ۳ تا ۳۰ ثانیه لازم است. فاصلهٔ بیشتر، تغییر فرد یا تأیید خالی بودن میز بازه را می‌بندد. حضور افراد ناشناس فقط در آمار کلی اشغال میز محاسبه می‌شود.
-- Away (empty) فقط زمان خالی بودن تأییدشدهٔ میز پس از اولین حضور فرد در بازهٔ انتخابی است. این مقدار می‌تواند شامل زمان پس از آخرین مراجعه تا پایان بازه باشد. برای برآورد زمان دور از میز در یک شیفت، ساعت‌های همان شیفت را انتخاب کنید. خارج شدن از محدودهٔ دید دوربین به‌تنهایی زمان خروج فرد را مشخص نمی‌کند.
-- این شاخص حضور هر انسان در محل صندلی را برآورد می‌کند. مدت اشغال را نمی‌توان معادل زمان کار مفید یا نشستن دانست. ایستادن کنار میز، پوشیدگی یا خطای تشخیص مدل می‌تواند نتیجه را تغییر دهد. قبل از استفاده، محدوده‌ها را در نمای زنده با صندلی خالی و فرد نشسته بررسی کنید.
+| Engine | Function |
+|---|---|
+| Face recognition | Match enrolled people and associate them with desks |
+| Attendance | Record attendance through the background monitor |
+| Face archive | Save face images. Disabling it preserves existing images |
+| People detection | Display person boxes and issue presence alerts |
+| Object changes | Detect and report changes to objects |
+| Desk occupancy | Track configured desks, anonymously when face recognition is off |
+
+Turning off face recognition in the panel also disables attendance and face archiving. Enabling either turns face recognition on. People detection, object changes and desk occupancy share a model. Disabling all three skips that model.
+
+Live view switches affect only the current view and cannot enable a feature disabled in camera settings. Active cameras remain available for preview with all engines off. Cameras without explicit engine settings retain their previous behavior. Local webcams are for browser testing only.
+
+### Desk occupancy
+
+Open **Cameras** and edit a network camera. Saved active cameras start live video automatically. For a new camera, verify the connection and select **Save camera and open live editor**. Choose **Attendance zones** or **Desk areas**, drag directly on the live image and select **Save camera**.
+
+For desk monitoring, give each seat a unique name and draw a box around the seated person's upper body. Keep empty desktops and walkways outside the box. Each camera supports up to 128 desk areas independently of attendance zones. Renaming a desk preserves its ID and history. Removing an area takes it out of the report.
+
+#### How occupancy is measured
+
+- Keep `./omni monitor` running for continuous monitoring while the panel is closed. **People & objects** in **Live monitoring** also records samples for displayed cameras. Unchanged frames can reuse the previous detection.
+- The system checks the horizontal midpoint of the person box at 32% of its height from the top. If the body is not assigned to a desk, a detected face center inside a desk area can also establish occupancy. Enable both **Face recognition** and **People & objects** in the live view for this fallback.
+- Where areas overlap, a detection is assigned only to the nearest center. A status change must persist for at least three seconds. Gaps over 30 seconds count as unobserved time.
+
+#### Read the report
+
+**Desk occupancy** shows occupied, empty and unobserved time for the selected date and hours in Tehran. **Live now** is independent of the report date. Occupancy percentage is occupied time divided by total observed time (occupied plus empty). Confirmed visits also store the person's ID. Desk reporting stores no additional photos or embeddings. Intervals whose last observation is older than 30 days are removed.
+
+Select a name under **People by desk**. Each row represents one person, desk and camera. **Timeline** shows recognized visits and confirmed vacancies. The live view displays the most recently confirmed name for up to 30 seconds after the last match.
+
+- **At desk** sums intervals between repeated matches of the same person at the same desk. Confirmation requires at least two observations 3–30 seconds apart. A longer gap, a different person or a confirmed vacancy closes the interval. Unidentified people contribute only to overall desk occupancy.
+- **Away (empty)** counts only confirmed vacancies after the person's first visit within the selected range. It can include empty time after the last visit through the end of the range. Select the actual shift hours to estimate time away during a shift. Losing sight of someone alone cannot establish their departure time.
+
+Desk occupancy estimates whether someone is in the seat area. It cannot establish whether they are seated or working. Standing nearby, occlusion and detection errors can affect results. Check each area in live video with both an empty chair and a seated person before using the report.
