@@ -1,0 +1,22 @@
+services:
+  db:
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD: temporary
+  app:
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgres://omnieye:temporary@db/omnieye
+      CAMERA_KEY: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ADMIN_KEY: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      LEGACY_CAMERA_HOSTS: ""
+      MATCH_THRESHOLD: "0.55"
+      OMNIEYE_WORKERS: "1"
+      PREVIEW_LIMIT: "1"
+  encoder:
+    network_mode: service:app
+    environment:
+      DATABASE_URL: postgres://omnieye:temporary@db/omnieye
+      OMNIEYE_WORKERS: "1"

@@ -1,0 +1,90 @@
+name: omnieye
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: omnieye
+      POSTGRES_USER: omnieye
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run ./omni setup}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U omnieye -d omnieye"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    ports:
+      - "0.0.0.0:${OMNI_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: postgres://omnieye:${DB_PASSWORD}@db/omnieye
+      LEGACY_CAMERA_HOSTS: ${CAMERA_HOSTS:-}
+      MATCH_THRESHOLD: ${MATCH_THRESHOLD:-0.55}
+      OMNIEYE_WORKERS: ${OMNIEYE_WORKERS:-1}
+      PANEL_HOSTS: ${PANEL_HOSTS:-}
+      PREVIEW_LIMIT: ${PREVIEW_LIMIT:-auto}
+      CAMERA_KEY: ${CAMERA_KEY:?Run ./omni setup}
+      ADMIN_KEY: ${ADMIN_KEY:?Run ./omni setup}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  encoder:
+    profiles: [tools]
+    build:
+      context: .
+      target: encoder
+    depends_on:
+      app:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      DATABASE_URL: postgres://omnieye:${DB_PASSWORD}@db/omnieye
+      OMNIEYE_WORKERS: ${OMNIEYE_WORKERS:-1}
+  monitor:
+    profiles: [tools]
+    build:
+      context: .
+      target: encoder
+    depends_on:
+      app:
+        condition: service_healthy
+    network_mode: service:app
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      DATABASE_URL: postgres://omnieye:${DB_PASSWORD}@db/omnieye
+      ADMIN_KEY: ${ADMIN_KEY:?Run ./omni setup}
+      OMNIEYE_WORKERS: ${OMNIEYE_WORKERS:-1}
+      MATCH_THRESHOLD: ${MATCH_THRESHOLD:-0.55}
+    command: ["python", "-u", "monitor.py"]
+  vision:
+    profiles: [tools]
+    build:
+      context: .
+      target: vision
+    network_mode: none
+    environment:
+      - OMNIEYE_WORKERS
+  tests:
+    profiles: [tools]
+    build:
+      context: .
+      target: tests
+    network_mode: none
+volumes:
+  database:

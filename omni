@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+compose() { docker compose --env-file .env -f compose.yaml "$@"; }
+integration_compose() {
+  docker compose --env-file .env -p "$test_project" -f compose.yaml -f compose.integration.yaml "$@"
+}
+test_project="omnieye-test-$$-$RANDOM"
+configure() {
+  if [[ ! -e .env ]]; then
+    (umask 077; set -C
+     printf 'DB_PASSWORD=%s\nOMNI_PORT=8080\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" > .env)
+  fi
+  if ! grep -q '^ADMIN_KEY=' .env; then
+    chmod 600 .env
+    printf '\nADMIN_KEY=%s\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >> .env
+  fi
+  if ! grep -q '^CAMERA_KEY=' .env; then
+    chmod 600 .env
+    printf '\nCAMERA_KEY=%s\n' "$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')" >> .env
+  fi
+  compose --profile tools config -q
+  integration_compose --profile tools config -q
+}
+daemon() {
+  docker info >/dev/null || { echo "Docker daemon unavailable. Check docker info and your Docker context." >&2; exit 1; }
+}
+action=${1:-help}
+shift || true
+case "$action" in
+  help|-h|--help)
+    echo './omni setup | run | update | stop | down | restart | status | logs [service] | admin-key | check | test | integration | encode | monitor | smoke | probe | bench | backup'
+    exit ;;
+  admin-key) configure; sed -n 's/^ADMIN_KEY=//p' .env; exit ;;
+  check) configure; echo 'Compose configuration OK'; exit ;;
+  setup|run|update|stop|down|restart|status|logs|test|integration|encode|monitor|smoke|probe|bench|backup) ;;
+  *) echo 'Unknown command. Run ./omni help' >&2; exit 2 ;;
+esac
+configure
+daemon
+case "$action" in
+  setup) compose pull db; compose build app vision ;;
+  run|update)
+    if [[ $action == update ]]; then
+      compose pull db
+      compose build --pull app vision
+    fi
+    compose up -d --build --wait
+    echo "http://$(compose port app 8080)" ;;
+  stop|down|restart) compose "$action" ;;
+  status) compose ps --all ;;
+  logs) compose logs --tail 100 -f "$@" ;;
+  smoke) compose exec -T app sh -e < smoke.sh ;;
+  test) compose build tests; compose run --rm tests ;;
+  encode) compose run --build --rm encoder ;;
+  monitor) compose run --build --rm monitor ;;
+  integration)
+    trap 'integration_compose down' EXIT
+    integration_compose up -d --build --wait db app
+    integration_compose exec -T app sh -e < smoke.sh
+    integration_compose run --build --rm encoder python integration.py ;;
+  probe|bench) compose run --build --rm vision "$action" ;;
+  backup)
+    umask 077
+    mkdir -p backups
+    file=$(mktemp backups/omnieye-XXXXXXXX)
+    trap 'rm -f "$file"' EXIT
+    compose exec -T db pg_dump -U omnieye -Fc omnieye > "$file"
+    mv "$file" "$file.dump"
+    echo "$file.dump" ;;
+esac

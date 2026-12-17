@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { canPreview, rectangle, validStream } from "../src/model.ts";
+test("reverse drag and tiny selections", () => {
+  assert.deepEqual(rectangle({ x: 1, y: 0.75 }, { x: 0, y: 0.25 }), {
+    x: 0,
+    y: 0.25,
+    width: 1,
+    height: 0.5,
+  });
+  assert.equal(rectangle({ x: 0, y: 0 }, { x: 0, y: 1 }), null);
+});
+test("stream address excludes credentials and query strings", () => {
+  assert.ok(validStream("rtsp://192.168.1.1:554/live"));
+  for (const url of [
+    "http://example.org",
+    "rtsp://",
+    "rtsp://a:b@host/live",
+    "rtsp://host/live?token=123",
+  ])
+    assert.ok(!validStream(url));
+});
+test("preview requires an enabled saved address", () => {
+  const camera = {
+    kind: "rtsp" as const,
+    enabled: true,
+    stream: "rtsp://host/live",
+    name: "front",
+    image: "",
+    role: "ورود",
+    zones: [],
+  };
+  const disabled = { ...camera, enabled: false };
+  assert.ok(canPreview(camera, camera));
+  assert.ok(!canPreview(camera));
+  assert.ok(!canPreview(camera, disabled));
+  assert.ok(!canPreview(disabled, camera));
+  assert.ok(!canPreview({ ...camera, stream: "rtsp://host/second" }, camera));
+});
+test("local webcams never use the network preview endpoint", () => {
+  const local = {
+    kind: "webcam" as const,
+    enabled: true,
+    name: "desk",
+    role: "حضور",
+    stream: "",
+    image: "",
+    zones: [],
+  };
+  assert.equal(canPreview(local, local), false);
+});

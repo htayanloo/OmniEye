@@ -1,0 +1,16 @@
+**
+!Cargo.toml
+!Cargo.lock
+!apps/
+!apps/*/
+!apps/*/src/
+!apps/*/src/**
+!apps/*/Cargo.*
+!apps/admin/*.json
+!apps/admin/index.html
+!apps/admin/standalone.mjs
+!apps/admin/tests/
+!apps/admin/tests/**
+
+!apps/admin/public/
+!apps/admin/public/Vazir-LICENSE.txt
