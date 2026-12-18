@@ -4,6 +4,10 @@ export const directions = {
   left: "Left",
   up: "Up",
   down: "Down",
+  down_left: "Down and left",
+  down_right: "Down and right",
+  far_left: "Further left",
+  far_right: "Further right",
 };
 export const labels = {
   ...directions,
@@ -27,6 +31,7 @@ export function poseProgress(
 
 export type Pose = {
   direction: Direction;
+  quality?: number;
   pitchRatio?: number | null;
   x?: number;
   y?: number;

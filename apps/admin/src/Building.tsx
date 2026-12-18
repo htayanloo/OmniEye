@@ -1,7 +1,7 @@
 import { PlanEditor } from "./PlanEditor.tsx";
 import { planes, type Layout } from "./plans.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { initialView, position, projection, who,
+import { initialView, position, projection, who, sightingRows,
   type CameraPin, type Pin } from "./buildingModel.ts";
 import { renderSite } from "./buildingScene.ts";
 import { request } from "./api.ts";
@@ -12,6 +12,36 @@ import "./building.css";
 
 const clock = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tehran",timeStyle:"medium"});
 const clamp = (v:number, min:number, max:number) => Math.min(max,Math.max(min,v));
+// One request per visible enrollment photo, shared across cameras and map notices.
+function usePortraits(cameras: CameraPin[]) {
+  const ids = [...new Set(cameras.flatMap(c=>c.photoIds ?? []))].filter(id=>id!==null).sort().join(",");
+  const active = useRef(new Map<number, AbortController>());
+  const [images,setImages] = useState<Record<number,string>>({});
+  useEffect(()=>{
+    const wanted = new Set(ids ? ids.split(",").map(Number) : []);
+    for(const [id,controller] of active.current) {
+      if(wanted.has(id)) continue;
+      controller.abort();
+      active.current.delete(id);
+      setImages(prev=>{const next={...prev}; delete next[id]; return next;});
+    }
+    for(const id of wanted) {
+      if(active.current.has(id)) continue;
+      const controller = new AbortController();
+      active.current.set(id,controller);
+      const {signal} = controller;
+      void request("building/photo/"+id,"GET",undefined,signal).then(r=>r.blob()).then(blob=>{
+        if(signal.aborted) return;
+        const url = URL.createObjectURL(blob);
+        signal.addEventListener("abort",()=>URL.revokeObjectURL(url),{once:true});
+        setImages(prev=>({...prev,[id]:url}));
+      }).catch(()=>{/* Keep the identity visible if the photo was removed. */});
+    }
+  },[ids]);
+  useEffect(()=>()=>{for(const controller of active.current.values()) controller.abort(); active.current.clear();},[]);
+  return images;
+}
+
 function CameraView({ camera, connected }: {camera: CameraPin; connected: (id?: number) => void}) {
   const [url,set] = useState("");
   const [message,tell] = useState("Connecting…");
@@ -98,6 +128,11 @@ function MapView({manage,layout,index,switchMap,design,reloadLayout}:{
   const camera = rows?.find(c=>c.id===selected);
   const mapped = rows?.filter(c=>c.point && levels.includes(c.point.level)) ?? [];
   const sightings = failed ? [] : mapped.filter(c=>c.seen && c.total).sort((a,b)=>b.seen!-a.seen!);
+  const portraits = usePortraits(sightings);
+  function avatar(id?:number|null) {
+    return id && portraits[id] ? <img className="site-avatar" alt="" src={portraits[id]} title="Enrollment photo"/> : <Icon name="people"/>;
+  }
+  const recent = sightings.flatMap(c=>sightingRows(c).map((person,i)=>({c,...person,key:c.id+"-"+i})));
   const {project,pick} = projection(size.width,size.height,level,view,surfaces);
 
   useEffect(() => {
@@ -270,8 +305,8 @@ function MapView({manage,layout,index,switchMap,design,reloadLayout}:{
             <button aria-label="Reset view" onClick={()=>orbit(initialView)}><Icon name="expand"/></button>
           </div>
           {sightings.length>0 && !edit && <div className="site-notice" role="status">
-            {sightings.slice(0,3).map(c=><button key={c.id} onClick={()=>{choose(c);changeLevel(c.point!.level);}}>
-              <Icon name="people"/><span><b dir="auto">{who(c)}</b><small>{levelName(c.point!.level)} · {c.name} · {clock.format(c.seen!)}</small></span>
+            {recent.slice(0,3).map(({c,name,photo,key})=><button key={key} onClick={()=>{choose(c);changeLevel(c.point!.level);}}>
+              {avatar(photo)}<span><b dir="auto">{name}</b><small>{levelName(c.point!.level)} · {c.name} · {clock.format(c.seen!)}</small></span>
             </button>)}
           </div>}
         </div>
@@ -298,7 +333,10 @@ function MapView({manage,layout,index,switchMap,design,reloadLayout}:{
           <small>{camera.point?levelName(camera.point.level):"Unplaced"} · {camera.enabled?"Active · "+health(camera):"Inactive"}</small>
           {camera.engines && !camera.engines.people && !camera.engines.faces &&
             <p>Enable People detection or Face recognition for sightings.</p>}
-          {!failed && camera.seen && <p><b dir="auto">{who(camera)}</b><br/>Seen at {clock.format(camera.seen)} Tehran</p>}
+          {!failed && camera.seen && <div className="site-identities">
+            {sightingRows(camera).map(({name,photo},i)=><div key={i}>{avatar(photo)}<b dir="auto">{name}</b></div>)}
+            <small>Seen at {clock.format(camera.seen)} Tehran</small>
+          </div>}
           {watch && camera.enabled && <CameraView key={camera.id+":"+camera.revision} camera={camera} connected={connected}/>}
           <div className="row">
             <button onClick={()=>begin(camera)}>{camera.point?"Move":"Place"}</button>
@@ -306,9 +344,10 @@ function MapView({manage,layout,index,switchMap,design,reloadLayout}:{
           </div>
         </div>}
         {sightings.length>0 && <div className="site-activity">
-          <h3>Recently seen · {sightings.length}</h3>
-          {sightings.map(c=><button key={c.id} disabled={!!edit} onClick={()=>choose(c)}>
-            <span><b dir="auto">{who(c)}</b><small>{c.name} · {levelName(c.point!.level)}</small></span>
+          <h3>Recently seen · {recent.length}</h3>
+          {recent.map(({c,name,photo,key})=><button key={key} disabled={!!edit} onClick={()=>{choose(c);changeLevel(c.point!.level);}}>
+            {avatar(photo)}
+            <span><b dir="auto">{name}</b><small>{c.name} · {levelName(c.point!.level)}</small></span>
             <time>{clock.format(c.seen!)}</time>
           </button>)}
         </div>}

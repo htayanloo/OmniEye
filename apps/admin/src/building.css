@@ -86,3 +86,7 @@
   .site-space {height:clamp(410px,60dvh,660px)}
   .site-map .site-levels button {padding:6px 9px}
 }
+.site-map .site-avatar {width:36px;height:36px;flex:none;border-radius:50%;object-fit:cover;border:1px solid #56cdb3}
+.site-identities {display:grid;gap:6px;max-height:175px;overflow:auto}
+.site-identities>div {display:flex;align-items:center;gap:9px;overflow-wrap:anywhere}
+.site-identities .site-avatar {width:48px;height:48px}

@@ -1,9 +1,11 @@
 """Webcam tests are read-only. Only dashboard cameras can emit scene metadata."""
 import scene
+from body_tracks import BodyTracks
+from encode import unknown_signature, match_threshold
 import struct
 from portrait import portrait
 from collections import OrderedDict
-from pipeline import Gallery, Motion
+from pipeline import Gallery, Motion, quality
 import json
 import os
 import sys
@@ -23,7 +25,12 @@ def pose_frame(encoder, jpeg):
     x, y, width, height = map(float, face[:4])
     left, top = max(0, x / w), max(0, y / h)
     direction, pitch = head_pose(face)
-    return dict(direction=direction, pitchRatio=pitch, x=left, y=top,
+    score = 0.
+    if len(face)>=15:
+        crop = image[max(0,int(y)):min(h,int(y+height)), max(0,int(x)):min(w,int(x+width))]
+        if crop.size:
+            score = quality(encoder.cv, crop, face)
+    return dict(direction=direction, pitchRatio=pitch, quality=score, x=left, y=top,
                 width=min(1, (x + width) / w) - left,
                 height=min(1, (y + height) / h) - top)
 
@@ -62,7 +69,7 @@ def inspect_frame(db, encoder, jpeg, threshold, thumbnails=False, cache=None, ob
                     result.update(name=row[0], id=person, score=score)
         if thumbnails:
             if result["id"] is None:
-                result["feature"] = feature
+                result["feature"] = unknown_signature(encoder, image, face, feature)
             result["portrait"] = portrait(encoder.cv, image, left*w, top*h,
                                           (right-left)*w, (bottom-top)*h)
         output["faces"].append(result)
@@ -74,7 +81,8 @@ def serve(db, encoder, threshold, source, sink):
     gallery = Gallery()
     while header := source.read(4):
         flags = int.from_bytes(header, "big")
-        size = flags & 0x07ffffff
+        size = flags & 0x03ffffff
+        track_people = bool(flags & 0x04000000)
         objects = bool(flags & 0x10000000)
         faces = not bool(flags & 0x08000000)
         pose_only = bool(flags & 0x40000000)
@@ -100,8 +108,8 @@ def serve(db, encoder, threshold, source, sink):
                     else:
                         if faces and gallery.refresh(db):
                             recent.clear()
-                        key = (camera, thumbnails, objects, faces)
-                        motion, previous = recent.pop(key, (Motion(), None))
+                        key = (camera, thumbnails, objects, faces, track_people)
+                        motion, previous, bodies = recent.pop(key, (Motion(), None, BodyTracks()))
                         if motion.accept(encoder.cv, jpeg, recheck=bool(objects and previous and previous["faces"])):
                             if faces:
                                 result = inspect_frame(db, encoder, jpeg, threshold, thumbnails, gallery, objects)
@@ -115,18 +123,23 @@ def serve(db, encoder, threshold, source, sink):
                             ])
                         else:
                             result = previous
-                        recent[key] = motion, previous
+                        recent[key] = motion, previous, bodies
                         if len(recent) > 64:
                             recent.popitem(last=False)
+            if camera is not None:
+                identities = [] if result.get("unchanged") else [face.get("id") for face in result["faces"]]
             if camera is not None and "objects" in result:
                 centers = [scene.center(face) for face in result["faces"]]
-                identities = [] if result.get("unchanged") else [face.get("id") for face in result["faces"]]
+                if faces and track_people and not result.get("unchanged"):
+                    hints = bodies.update(result["objects"], centers, identities)
+                    for index, person_id in hints.items():
+                        result["faces"][index]["suggestion"] = person_id
                 visible = scene.sync(db, *struct.unpack(">ii", camera), result["objects"], centers, identities)
                 result = dict(result, objects=visible)
             if camera is not None and not result.get("unchanged"):
                 scene.building_sighting(db, *struct.unpack(">ii", camera),
-                                         [face.get("id") for face in result["faces"]],
-                                         result.get("objects", []))
+                                         identities,
+                                         result.get("objects", []), tracked=identities[len(result["faces"]):])
             payload = json.dumps(result, allow_nan=False).encode()
             del result
         except (Rejected, encoder.cv.error):
@@ -140,7 +153,7 @@ def serve(db, encoder, threshold, source, sink):
 
 def main():
     import psycopg
-    threshold = float(os.environ.get("MATCH_THRESHOLD", "0.55"))
+    threshold = match_threshold()
     if not 0 < threshold <= 1:
         raise ValueError("invalid threshold")
     encoder = Encoder()

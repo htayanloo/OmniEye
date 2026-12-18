@@ -21,6 +21,7 @@ pub(super) struct CameraMode {
     pub revision: i32,
     pub objects: bool,
     pub faces: bool,
+    pub track_people: bool,
 }
 
 struct Worker {
@@ -79,7 +80,10 @@ impl Worker {
         let header = jpeg.len() as u32 | ((thumbnails as u32) << 31) | ((pose_only as u32) << 30);
         // Bit 29 prefixes dashboard JPEGs with camera ID and revision.
         let mode = camera.map_or(0, |c| {
-            (1 << 29) | ((c.objects as u32) << 28) | ((!c.faces as u32) << 27)
+            (1 << 29)
+                | ((c.objects as u32) << 28)
+                | ((!c.faces as u32) << 27)
+                | ((c.track_people as u32) << 26)
         });
         pipe.write_u32(header | mode).await?;
         if let Some(c) = camera {

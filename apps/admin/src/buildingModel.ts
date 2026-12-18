@@ -6,7 +6,7 @@ export type CameraPin = {
   layoutVersion:number; id: number; name: string; stream: string; enabled: boolean; revision: number;
   engines: Engines | null; version: number; point: Pin | null;
   health: "Online" | "Inactive" | "Offline" | "Unverified";
-  expires?: number; seen: number | null; names: string[]; total: number;
+  expires?: number; seen: number | null; names: string[]; tracked?: boolean[]; photoIds?: (number | null)[]; total: number;
 };
 export const levels = [4, 3, 2, 1, 0];
 export const levelName = (n: number) => n === 0 ? "Courtyard" : n === -1 ? "All levels" : "Floor " + n;
@@ -59,6 +59,12 @@ export function projection(width: number, height: number, level: number, view: V
 }
 
 export function who(row: CameraPin) {
-  const extra = Math.max(0,row.total-row.names.length);
-  return [...row.names, ...(extra ? [extra === 1 ? "Unidentified person" : extra+" unidentified people"] : [])].join(" · ");
+  return sightingRows(row).map(person=>person.name).join(" · ");
+}
+
+export function sightingRows(camera: CameraPin) {
+  const people = camera.names.map((name,i)=>({name:camera.tracked?.[i] ? name+" · Tracked" : name, photo:camera.photoIds?.[i] ?? null}));
+  const extra = camera.total - people.length;
+  if (extra > 0) people.push({name:extra===1?"Unidentified person":extra+" unidentified people",photo:null});
+  return people;
 }

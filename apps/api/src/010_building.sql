@@ -17,6 +17,8 @@ CREATE UNLOGGED TABLE IF NOT EXISTS building_presence (
 );
 
 -- Level numbers are stable, site-wide identifiers. Keep the original 0..4 pins.
+ALTER TABLE building_presence ADD COLUMN IF NOT EXISTS tracked integer[] NOT NULL DEFAULT '{}';
+
 ALTER TABLE building_pins DROP CONSTRAINT IF EXISTS building_pins_level_check;
 CREATE TABLE IF NOT EXISTS building_layout (
  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),

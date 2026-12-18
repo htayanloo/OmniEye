@@ -3,6 +3,7 @@ use super::*;
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/api/building", get(list).put(place))
+        .route("/api/building/photo/{id}", get(photo))
         .route("/api/building/layout", get(layout).put(update_layout))
 }
 
@@ -183,6 +184,9 @@ async fn list(State(s): State<App>) -> Result<Json<Vec<DbJson<serde_json::Value>
           'seen',floor(extract(epoch FROM v.seen)*1000),
           'ttl',greatest(0,floor(extract(epoch FROM v.seen+interval '15 seconds'-now())*1000)),
           'total',coalesce(v.total,0),
+          'tracked',ARRAY(SELECT p.id=ANY(v.tracked) FROM people p WHERE p.id=ANY(v.people) ORDER BY p.id),
+          'photoIds',ARRAY(SELECT (SELECT min(f.id) FROM person_photos f WHERE f.person_id=p.id)
+                           FROM people p WHERE p.id=ANY(v.people) ORDER BY p.id),
           'names',ARRAY(SELECT p.name FROM people p WHERE p.id=ANY(v.people) ORDER BY p.id))
          FROM cameras c
          LEFT JOIN building_pins b ON b.camera_id=c.id
@@ -192,4 +196,17 @@ async fn list(State(s): State<App>) -> Result<Json<Vec<DbJson<serde_json::Value>
            AND v.seen>now()-interval '15 seconds'
          WHERE coalesce(c.data->>'kind','rtsp')='rtsp' ORDER BY c.id")
         .fetch_all(&s.db).await.map(Json).map_err(db_error)
+}
+
+async fn photo(
+    State(s): State<App>,
+    Path(id): Path<i32>,
+) -> Result<([(&'static str, &'static str); 1], Vec<u8>)> {
+    let jpeg = sqlx::query_scalar("SELECT jpeg FROM person_photos WHERE id=$1")
+        .bind(id)
+        .fetch_optional(&s.db)
+        .await
+        .map_err(db_error)?
+        .ok_or(Code::NOT_FOUND)?;
+    Ok(([("content-type", "image/jpeg")], jpeg))
 }

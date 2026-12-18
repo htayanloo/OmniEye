@@ -44,6 +44,7 @@ export function usePose(
     if (!active || busy || document.hidden) return;
     const { remaining } = poseProgress(photos, results);
     const stable = stableCapture();
+    let previous: {image:string;pose:Pose}|undefined;
     const controller = new AbortController();
     const { signal } = controller;
     let timer: number;
@@ -96,12 +97,15 @@ export function usePose(
         show(pose);
         const candidate = captureCandidate(pose, remaining);
         if (stable(candidate) && image && !photos.includes(image)) {
-          // Keep the exact JPEG that produced the second matching pose.
-          const captured = image;
+          const best = previous && !photos.includes(previous.image) &&
+            (previous.pose.quality ?? 0) > (pose.quality ?? 0) ? previous : {image,pose};
+          const captured = best.image;
+          pose = best.pose;
           remember(captured);
           add(captured);
           return;
         }
+        previous = candidate && image ? {image,pose} : undefined;
         timer = window.setTimeout(
           check,
           pose.direction === "unavailable" ? 2500 : 500,

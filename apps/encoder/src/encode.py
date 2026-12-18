@@ -4,8 +4,20 @@ import os
 import sys
 from pathlib import Path
 
-MODEL = "sface"
+MODEL = os.getenv("FACE_MODEL", "sface")
+if MODEL not in ("sface", "arcface", "adaface"):
+    raise ValueError("Unsupported FACE_MODEL")
 VERSION = Path(__file__).with_name("model_version.txt").read_text().strip()
+
+
+if MODEL != "sface":
+    VERSION = MODEL + "-scrfd-v1-" + os.environ["FACE_FINGERPRINT"]
+    if not 0 < float(os.environ["MODEL_THRESHOLD"]) <= 1:
+        raise ValueError("Set a calibrated MODEL_THRESHOLD")
+
+
+def match_threshold():
+    return float(os.environ["MODEL_THRESHOLD"] if MODEL != "sface" else os.getenv("MATCH_THRESHOLD","0.55"))
 
 
 class Rejected(ValueError):
@@ -18,6 +30,14 @@ def normalized(values):
     if len(values) != 128 or not math.isfinite(length) or length <= 1e-12:
         raise ValueError("invalid SFace output")
     return [v / length for v in values]
+
+
+def unknown_signature(encoder, image, face, feature):
+    # Keep the transient 128-D archive deduplication index independent of the gallery model.
+    if MODEL == "sface":
+        return feature
+    aligned = encoder.recognizer.alignCrop(image,face)
+    return normalized(encoder.recognizer.feature(aligned).ravel())
 
 
 def single_face(faces):
@@ -43,7 +63,12 @@ def head_pose(face):
     yaw = ((nx - ex) * dx + (ny - ey) * dy) / span
     pitch = ((ny - ey) * dx - (nx - ex) * dy) / vertical
     if abs(yaw) > .17:
-        return ("left" if yaw > 0 else "right"), None
+        side = "left" if yaw > 0 else "right"
+        if pitch > .65:
+            return "down_" + side, pitch
+        if abs(yaw) > .36:
+            return "far_" + side, pitch
+        return side, pitch
     if pitch < .44:
         return "up", pitch
     if pitch > .68:
@@ -53,7 +78,7 @@ def head_pose(face):
 
 def side_view(encoder, image, face):
     # Only pay for a second embedding on a missed, angled face.
-    if len(face) >= 14 and head_pose(face)[0] in ("left", "right"):
+    if len(face) >= 14 and head_pose(face)[0] in ("left", "right", "down_left", "down_right", "far_left", "far_right"):
         return lambda: encoder.feature(image, face, mirrored=True)
     return None
 
@@ -70,6 +95,14 @@ class Encoder:
         self.detector = cv2.FaceDetectorYN.create("yunet.onnx", "", (320, 320), 0.9)
         self.recognizer = cv2.FaceRecognizerSF.create("sface.onnx", "")
         self.compiled = None
+        self.overhead = None
+        if os.getenv("OBJECT_MODEL", "nanodet") == "yolo":
+            from overhead import Yolo
+            self.objects = Yolo(cv2, "/models/yolo.onnx", threads)
+        if MODEL != "sface":
+            from overhead import Overhead
+            self.overhead = Overhead(cv2, "/models", MODEL, threads, os.environ["FACE_FINGERPRINT"])
+            return
         backend = os.getenv("SFACE_BACKEND", "opencv")
         if backend == "openvino":
             import numpy as np
@@ -97,6 +130,8 @@ class Encoder:
         aligned = self.recognizer.alignCrop(image, face)
         if mirrored:
             aligned = self.cv.flip(aligned, 1)
+        if self.overhead is not None:
+            return self.overhead.feature(aligned)
         if self.compiled is not None:
             return self.infer(self.compiled, aligned)
         return normalized(self.recognizer.feature(aligned).ravel())
@@ -114,6 +149,8 @@ class Encoder:
     def detect(self, jpeg, *, live=False):
         image = self.decode(jpeg)
         h, w = image.shape[:2]
+        if getattr(self,"overhead",None) is not None:
+            return image, self.overhead.detect(image,live)
         # Bound inference cost while retaining the original pixels for crops.
         scale = min(1, 1280 / max(w, h))
         dw, dh = round(w * scale), round(h * scale)
@@ -131,8 +168,8 @@ class Encoder:
             faces[:, 1:14:2] *= h / dh
         return image, faces
 
-    def __call__(self, jpeg):
-        image, faces = self.detect(jpeg)
+    def __call__(self, jpeg, *, live=False):
+        image, faces = self.detect(jpeg, live=live)
         face = single_face(faces)
         try:
             return self.feature(image, face)

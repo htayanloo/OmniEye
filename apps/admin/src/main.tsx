@@ -676,6 +676,15 @@ function App() {
                       ) : null}
                     </div>
                     {connected && camera.kind === "rtsp" && (
+                      <details key={camera.id}>
+                        <summary>Overhead camera placement</summary>
+                        <p>Choose a point where both eyes are visible. Place the attendance zone
+                        farther from the wall if the camera mostly sees the top of the head.
+                        Check the face size and lighting in live video before saving.</p>
+                        <MountAngle />
+                      </details>
+                    )}
+                    {connected && camera.kind === "rtsp" && (
                       <EngineSettings value={camera.engines} change={engines => patch({ engines })} />
                     )}
                     {camera.kind === "rtsp" && connected ? (
@@ -912,3 +921,20 @@ function Login() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+
+function MountAngle() {
+  const [values,set] = useState(["3","1.6","3"]);
+  const [mount,eyes,distance] = values.map(Number);
+  const angle = Math.atan2(mount-eyes,distance)*180/Math.PI;
+  return <div>
+    {["Camera height","Eye height","Horizontal distance"].map((label,i)=>
+      <label key={label}>{label} (m)
+        <input type="number" min="0" step="0.1" value={values[i]}
+          onChange={e=>set(values.map((v,j)=>j===i?e.target.value:v))}/>
+      </label>)}
+    <output>{mount>=eyes && eyes>0 && distance>0
+      ? "Downward angle at the face: "+angle.toFixed(1)+"° · "+
+        (angle>30?"Try a more distant crossing point or a lower mount.":"Check visibility with a walking test.")
+      : "Enter positive measurements with the camera at or above eye level."}</output>
+  </div>;
+}

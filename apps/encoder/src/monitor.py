@@ -2,6 +2,8 @@
 import http.cookiejar
 import threading
 import scene
+from encode import unknown_signature, match_threshold
+from body_tracks import BodyTracks
 from concurrent.futures import ThreadPoolExecutor
 from pipeline import Gallery, Motion, Tracks, quality
 import json
@@ -12,7 +14,7 @@ import urllib.error
 import urllib.request
 
 from portrait import portrait
-from encode import Encoder, MODEL, VERSION, Rejected, side_view
+from encode import head_pose, Encoder, MODEL, VERSION, Rejected, side_view
 
 
 def zone_at(zones, face, width, height):
@@ -82,10 +84,11 @@ def observations(db, encoder, jpeg, zones, threshold, unmatched=None, archive=No
         scene_state.identities = [None] * len(scene_state.face_centers)
     ids = tracks.update(faces) if tracks else {}
     found = {}
+    archived = {}
     if faces is not None:
         for index, face in enumerate(faces):
             zone = zone_at(zones, face, w, h)
-            location_check = scene_state is not None and bool(scene_state.desks or scene_state.pin)
+            location_check = scene_state is not None and bool(scene_state.desks or scene_state.pin or getattr(scene_state,"bodies",None))
             if zone is None and not location_check:
                 continue
             track = ids.get(index)
@@ -98,6 +101,12 @@ def observations(db, encoder, jpeg, zones, threshold, unmatched=None, archive=No
                 patch = cv.cvtColor(cv.resize(crop, (32, 32)), cv.COLOR_BGR2GRAY)
                 skip = tracks.skip(track, patch, zone)
                 if skip and not location_check:
+                    continue
+                # Avoid spending a match on a tiny, clipped or washed-out face.
+                if fw < 24 or fh < 24 or crop.size < fw*fh*2 or not 16 < patch.mean() < 240:
+                    continue
+                rank = quality(cv, crop, face)
+                if not tracks.usable(track,zone,rank):
                     continue
             feature = encoder.feature(image, face)
             match = identify(gallery if gallery is not None else db, feature, threshold, alternative=side_view(encoder, image, face))
@@ -117,10 +126,12 @@ def observations(db, encoder, jpeg, zones, threshold, unmatched=None, archive=No
                                         width=width/w, height=height/h,
                                         portrait=portrait(encoder.cv, image, left, top, width, height)))
                     if tracks:
-                        archive[-1]["quality"] = quality(cv, crop, face)
+                        archived[index] = archive[-1]
+                        archive[-1]["pose"] = head_pose(face)[0]
+                        archive[-1]["quality"] = rank
                         archive[-1]["track_id"] = track
                     if not row:
-                        archive[-1]["feature"] = feature
+                        archive[-1]["feature"] = unknown_signature(encoder, image, face, feature)
             if not match and unmatched is not None:
                 unmatched.add(zone)
             if match:
@@ -129,6 +140,14 @@ def observations(db, encoder, jpeg, zones, threshold, unmatched=None, archive=No
                     patches[(*person, zone)] = (track, patch)
                 # A person cannot occupy two locations in the same frame.
                 found[person] = None if person in found else (zone, score)
+    if isinstance(scene_state, CameraState) and scene_state.bodies is not None:
+        direct = len(scene_state.identities)
+        hints = scene_state.bodies.update(scene_state.objects, scene_state.face_centers,
+                                          scene_state.identities)
+        scene_state.tracked = scene_state.identities[direct:]
+        for index, person_id in hints.items():
+            if index in archived and archived[index]["id"] is None:
+                archived[index]["suggestion"] = person_id
     return {(*person, item[0]): item[1] for person, item in found.items() if item}
 
 
@@ -212,12 +231,14 @@ class CameraState:
         self.resolution = None
         self.desks = has_desks and options.get("desks", True)
         self.scene_enabled = self.desks or options.get("people", True) or options.get("objects", True)
+        self.bodies = BodyTracks() if self.faces and (self.desks or options.get("people", True)) else None
         self.motion = Motion()
         self.tracks = Tracks() if self.faces else None
         self.gallery_key = None
         self.objects = None
         self.face_centers = []
         self.identities = []
+        self.tracked = []
 
 
 def archive_best(db, camera, revision, frames):
@@ -291,7 +312,7 @@ def sample(db, encoder, client, threshold, camera, revision, stream, zones, *,
                    state.identities if frames else ())
     if state is not None and state.pin and frames:
         scene.building_sighting(db, camera, revision, state.identities, state.objects or [],
-                                version=state.pin)
+                                version=state.pin, tracked=state.tracked)
     if not attendance:
         return 0
     written = record(db, camera, revision, first, second)
@@ -336,6 +357,9 @@ def monitor(db, threshold):
         if state.faces and state.gallery_key != local.gallery.key:
             state.motion = Motion()
             state.tracks.recent.clear()
+            state.tracks.peaks.clear()
+            if state.bodies:
+                state.bodies = BodyTracks()
             state.gallery_key = local.gallery.key
         try:
             count = sample(db, local.encoder, local.client, threshold, *row[:4],
@@ -345,8 +369,11 @@ def monitor(db, threshold):
         except (OSError, Rejected, local.encoder.cv.error) as error:
             if getattr(error, "code", None) != 429:
                 state.motion = Motion()
+                if state.bodies:
+                    state.bodies = BodyTracks()
                 if state.tracks:
                     state.tracks.recent.clear()
+                    state.tracks.peaks.clear()
             print(f"camera_id={row[0]} error={type(error).__name__} status={getattr(error, 'code', '-')}")
         return time.monotonic() + (.25 if persistent else 2)
 
@@ -411,7 +438,7 @@ def monitor(db, threshold):
 
 if __name__ == "__main__":
     import psycopg
-    threshold = float(os.environ.get("MATCH_THRESHOLD", "0.55"))
+    threshold = match_threshold()
     if not 0 < threshold <= 1:
         raise ValueError("MATCH_THRESHOLD must be in (0,1]")
     with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as db:

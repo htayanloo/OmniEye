@@ -81,6 +81,10 @@ struct Face {
     name: Option<String>,
     score: Option<f64>,
     portrait: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    suggestion: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pose: Option<String>,
     x: f64,
     y: f64,
     width: f64,

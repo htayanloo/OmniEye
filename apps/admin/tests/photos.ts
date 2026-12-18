@@ -40,15 +40,15 @@ test("prepare two photos, reject duplicates and cap the batch without changing e
   assert.deepEqual(result, ["one", "two"]);
   await assert.rejects(appendPhotos(result, files), /Duplicate/);
   await assert.rejects(
-    appendPhotos(result, [...files, ...files, ...files]),
-    /six/,
+    appendPhotos(result, Array(19).fill(files[0])),
+    /20/,
   );
   await assert.rejects(appendPhotos(result, [new File([], "bad")]), /JPEG/);
   assert.deepEqual(result, ["one", "two"]);
   assert.equal(closed, 3);
 });
 
-test("six uploads or a mix of webcam, RTSP and files share the same limit", async () => {
+test("twenty uploads or a mix of webcam, RTSP and files share the same limit", async () => {
   const decoded: Blob[] = [];
   Object.assign(globalThis, {
     createImageBitmap: async (blob: Blob) => {
@@ -75,10 +75,10 @@ test("six uploads or a mix of webcam, RTSP and files share the same limit", asyn
     },
   });
   const files = Array.from(
-    { length: 6 },
+    { length: 20 },
     (_, i) => new File([String(i)], "photo.png", { type: "image/png" }),
   );
-  assert.equal((await appendPhotos([], files)).length, 6);
+  assert.equal((await appendPhotos([], files)).length, 20);
   const local = {
     videoWidth: 1200,
     videoHeight: 800,
@@ -86,19 +86,19 @@ test("six uploads or a mix of webcam, RTSP and files share the same limit", asyn
   } as unknown as HTMLVideoElement;
   const remote = new Blob(["network"], { type: "image/jpeg" });
   const one = await appendPhotos([], [local]);
-  assert.equal(decoded.length, 6);
+  assert.equal(decoded.length, 20);
   const two = await appendPhotos(one, [remote]);
-  assert.equal(decoded[6], remote);
+  assert.equal(decoded[20], remote);
   assert.deepEqual(two, [
     "data:image/jpeg;base64,webcam",
     "data:image/jpeg;base64,network",
   ]);
   await assert.rejects(appendPhotos(two, [local]), /Duplicate/);
-  const full = await appendPhotos(two, files.slice(0, 4));
-  assert.equal(full.length, 6);
-  await assert.rejects(appendPhotos(full, [files[4]]), /six/);
+  const full = await appendPhotos(two, files.slice(0, 18));
+  assert.equal(full.length, 20);
+  await assert.rejects(appendPhotos(full, [files[18]]), /20/);
   const swapped = await appendPhotos(full.slice(1), [local]);
-  assert.equal(swapped[5], one[0]);
+  assert.equal(swapped[19], one[0]);
   assert.equal(full[0], one[0]);
   await assert.rejects(
     appendPhotos([], [{ videoWidth: 0, videoHeight: 0 } as HTMLVideoElement]),

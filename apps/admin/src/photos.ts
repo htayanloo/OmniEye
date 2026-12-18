@@ -1,6 +1,6 @@
 import type { Camera } from "./model.ts";
 
-export const photoLimit = 6;
+export const photoLimit = 20;
 export type PhotoSource = Blob | HTMLVideoElement;
 
 export function photoCameras(cameras: Camera[]) {
@@ -45,7 +45,7 @@ async function photo(source: PhotoSource) {
 export async function appendPhotos(current: string[], sources: PhotoSource[]) {
   const photos = [...current];
   if (sources.length + photos.length > photoLimit)
-    throw Error("Select up to six images.");
+    throw Error("Select up to 20 images.");
   for (const source of sources) {
     const url = await photo(source);
     if (photos.includes(url)) throw Error("Duplicate image.");

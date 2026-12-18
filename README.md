@@ -64,11 +64,11 @@ Run `./omni smoke` to check unauthenticated access, rejection of an invalid key,
 
 ### Webcam enrollment
 
-In **People and groups**, select **Webcam** and grant camera access. The preview is mirrored. Directions follow the perspective of the person facing the camera. Turn slowly and pause at each angle. After two consecutive detections of a new direction, the form automatically captures the second frame. A check mark means the form already contains a photo for that direction.
+In **People and groups**, select **Webcam** and grant camera access. The preview is mirrored. Directions follow the perspective of the person facing the camera. Turn slowly and pause at each angle. After two consecutive detections of a new direction, the form automatically keeps the higher-quality frame. A check mark means the form already contains a photo for that direction.
 
-Pose estimation uses the eyes, nose and mouth and can make mistakes. The webcam stops after all five directions are captured. You can save with fewer directions. Select **Save person** to finish.
+Pose estimation uses the eyes, nose and mouth and can make mistakes. The webcam stops after all nine directions are captured. You can save with fewer directions. Select **Save person** to finish.
 
-The browser sends up to two live frames per second and the photos in the form to the panel server for pose checks. These checks do not store frames, match identities or create attendance events. Leaving the form, hiding the tab or reaching six photos stops the webcam.
+The browser sends up to two live frames per second and the photos in the form to the panel server for pose checks. These checks do not store frames, match identities or create attendance events. Leaving the form, hiding the tab or reaching 20 photos stops the webcam.
 
 ### Camera management and image tests
 
@@ -142,15 +142,15 @@ Open **Monitoring** to view active network cameras. The default layout shows up 
 
 ### People and groups
 
-Create groups in **People and groups**. Each person has a name, an optional group and up to six photos. The panel accepts JPEG, PNG and WebP files up to 10 MB and converts them to JPEG with a maximum long edge of 768 pixels. Save before switching people or returning to cameras.
+Create groups in **People and groups**. Each person has a name, an optional group and up to 20 photos. The panel accepts JPEG, PNG and WebP files up to 10 MB and converts them to JPEG with a maximum long edge of 768 pixels. Save before switching people or returning to cameras.
 
-Combine any of these photo sources within the six-photo limit, including existing photos.
+Combine any of these photo sources within the 20-photo limit, including existing photos.
 
-- **Upload** one to six files at once or in batches.
+- **Upload** one to 20 files at once or in batches.
 - **Webcam** captures different head poses automatically on localhost or HTTPS.
-- **Saved camera** lets you select an active network camera, open its live preview and choose **Take photo**.
+- **Registered camera** supports **Take photo** and **Auto capture camera angles**. Start live preview with one person in view. For each of up to four directions per session, the panel compares two consecutive samples and crops the better original frame. Review all photos before saving.
 
-Include one face per frame. The preview closes after the sixth photo. To replace one, remove it and add another. **Save person** starts background processing. The form stays open for people with photos and updates each photo's status.
+Include one face per frame. The preview closes after the twentieth photo. To replace one, remove it and add another. **Save person** starts background processing. The form stays open for people with photos and updates each photo's status.
 
 - Unsaved photos exist only in the form. Queued photos have no result yet.
 - A person becomes eligible for matching when at least one photo is ready. This status does not guarantee accurate matches.
@@ -198,7 +198,7 @@ Use only non-sensitive test data. Camera addresses, roles, compressed reference 
 After `./omni run`, the application processes queued photos in the background. The first build downloads OpenCV, [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) and [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface), then verifies the model files against their SHA-256 checksums. The worker reads images from local PostgreSQL. Processing saved photos requires no camera.
 
 - Run `./omni encode` to retry photos missing an embedding for the current model version, including previously rejected photos. OpenCV defaults to one thread. Use `OMNIEYE_WORKERS=2 ./omni encode` to change it.
-- Enrollment requires exactly one face at a detection threshold of 0.90. After alignment, the encoder stores a 128-dimensional unit vector in `face_embeddings`. Validate this threshold with data from your installation.
+- Default YuNet enrollment requires exactly one face at a detection threshold of 0.90. After alignment, the encoder stores a 128-dimensional unit vector in `face_embeddings`. Validate this threshold with data from your installation.
 - The output reports successful inserts as `stored`, inserts skipped after concurrent changes as `skipped` and rejected photos as `rejected`. It prints the photo ID and rejection reason. Automatic processing skips previously rejected photos for the same model version.
 - Treat embeddings and photos as sensitive data. Limit access to the database and backups.
 
@@ -224,10 +224,45 @@ The monitor runs in the foreground. Press Ctrl+C to stop it. Only one monitor ca
 - ByteTrack links faces between samples. A track ID alone cannot authorize an event. After confirmation, repeated matching of the same crop in the same zone can be skipped for up to two seconds. Archive selection favors larger, brighter, sharper crops and retains the corresponding original frame.
 - Each worker refreshes its in-memory embedding cache at most once per second using person revisions and photo IDs. PostgreSQL holds the authoritative photos and embeddings. The monitor logs analyzed and skipped frame counts for current camera states every minute.
 
+### Overhead cameras
+
+1. Open **Cameras → Overhead camera placement**. Enter camera height, eye height and horizontal distance to the intended crossing point. The estimate applies to that point only. Check it with a walking test in both bright and dim light.
+2. In **People and groups**, start with a front view, both sides, chin up and down, downward turns and wider turns. Use **Registered camera** to add examples from each relevant mounting angle. Angles are estimated from landmarks. Stop if both eyes stop being visible. Fewer clear images can work better than filling all 20 slots.
+3. Enable **Face recognition** and **People detection** on each relevant camera. Desk areas can also supply body detections. Run the monitor for unattended operation. ByteTrack links bodies within one camera. Two direct face matches on the same body allow up to five seconds of continuity on desks and the building map when the face disappears. Missing tracks, overlapping bodies, a conflicting identity or a sampling gap over three seconds break continuity. A map sighting still expires 15 seconds after its last update. A Tracked label on the map marks an inferred identity. Only direct matches count for attendance.
+4. Enable face archiving for review. In **Archive**, open a frame, verify the highlighted person and proposed crop, then select an existing profile and **Approve and add**. An unverified track suggestion can preselect a profile for an unmatched face. Decline by closing the dialog. Only explicit confirmation changes the profile. Approved photos persist independently of archive retention. Check the enrollment result in **People and groups**.
+
+The monitor scores size, detector confidence, landmark geometry, light and sharpness. It skips very small or heavily clipped faces and extreme exposures. Within a 1.5-second window it skips a face below 55% of its recent peak quality for that track and zone. The archive keeps the best eligible crop from each confirmation burst with its original frame.
+
+### Optional model comparison
+
+The standard deployment keeps YuNet, SFace and NanoDet. Supply trusted, licensed ONNX files in a private directory outside the repository to test other models. The following input contracts are required.
+
+- `scrfd.onnx` uses 640 × 640 input and nine or fifteen ordered outputs for scores, distances and five landmarks.
+- `arcface.onnx` uses RGB and `adaface.onnx` uses BGR. Both expect aligned 112 × 112 inputs normalized to [-1,1] and a 512-element first output.
+- Optional `yolo.onnx` uses 640 × 640 RGB input with decoded COCO output [1,84,8400] before NMS.
+
+Use separate authorized local photos under `gallery/<person>/` and `query/<person>/`. Include unseen people only in query. Use one face per image. Pick trial thresholds for each model and compare correct matches, missed detections, wrong identities, false accepts and median processing time. Use a separate held-out set before rollout. The benchmark uses single-image matching without tracking or attendance writes.
+
+```bash
+docker compose --profile tools build encoder
+docker compose --profile tools run --rm --no-deps \
+  -v "$OMNI_MODELS_DIR:/models:ro" -v "$SAMPLES:/samples:ro" encoder \
+  python compare_models.py /samples --arcface "$ARC_TRIAL" --adaface "$ADA_TRIAL"
+```
+
+Omit a trial flag to skip that model. For optional deployment set `OMNI_MODELS_DIR` to an absolute path, `FACE_MODEL` to `arcface` or `adaface`, `FACE_FINGERPRINT` to the corresponding printed digest and `MODEL_THRESHOLD` to the validated threshold in the local environment. Set `OBJECT_MODEL=yolo` to use YOLO. Stop the old monitor first and use the same override for the app, encoder and monitor.
+
+```bash
+docker compose -f compose.yaml -f compose.models.yaml up -d --build --wait
+docker compose -f compose.yaml -f compose.models.yaml run --build --rm monitor
+```
+
+The app queues fresh embeddings from existing photos. Wait for photo status to become ready before starting monitoring. Model and fingerprint separate the galleries. Unknown-face deduplication retains its SFace signature. To return to defaults, stop the optional monitor and use `./omni run` and `./omni monitor` without the override.
+
 ### Matching and event rules
 
 - The center of a face box must fall inside an attendance zone. The first zone in list order wins if zones overlap. Give zones distinct names per camera. With no zones, the entire image qualifies.
-- The face detection threshold is 0.80 for live frames and 0.90 for enrollment. For a face turned left or right, a below-threshold best match can trigger a second check using a mirrored aligned crop. The runner-up margin includes results from both views. Include left and right three-quarter portraits with both eyes visible and a photo from the usual entrance camera angle.
+- The default YuNet face detection threshold is 0.80 for live frames and 0.90 for enrollment. For a face turned left or right, a below-threshold best match can trigger a second check using a mirrored aligned crop. The runner-up margin includes results from both views. Include left and right three-quarter portraits with both eyes visible and a photo from the usual entrance camera angle.
 - Matching uses each person's highest cosine similarity across photos for the current model version. The default `MATCH_THRESHOLD` in `.env` is 0.55. The best match must lead the runner-up by at least 0.05. These values are experimental. Evaluate false accepts and false rejects with authorized images under local conditions before relying on reports.
 - The same person and profile revision must match in the same zone in two of up to three samples. The first sample must contain a face in range. A third sample is requested only when a person matches in exactly one of the first two samples. The event stores the lower of the two matching scores.
 - Duplicate events for the same person, camera, role and zone name are suppressed for 60 seconds. A longer stay may produce another event. The camera role determines entry, exit or presence. The system does not measure direction of travel.

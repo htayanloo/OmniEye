@@ -9,14 +9,20 @@ pub(super) fn routes() -> Router<App> {
             "/api/groups/{id}/{revision}",
             axum::routing::put(rename).delete(delete_group),
         )
-        .route("/api/people", post(add_person))
+        .route(
+            "/api/people",
+            post(add_person).layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
+        )
         .route(
             "/api/people/{id}/{revision}/status",
             get(super::enrollment::status),
         )
         .route(
             "/api/people/{id}/{revision}",
-            get(photos).put(edit_person).delete(delete_person),
+            get(photos)
+                .put(edit_person)
+                .delete(delete_person)
+                .layer(DefaultBodyLimit::max(10 * 1024 * 1024)),
         )
 }
 
@@ -102,7 +108,7 @@ struct Person {
 }
 fn decode(values: Vec<String>) -> Result<Vec<Vec<u8>>> {
     let mut images = Vec::new();
-    if values.len() > 6 {
+    if values.len() > 20 {
         return Err(Code::BAD_REQUEST);
     }
     for value in values {

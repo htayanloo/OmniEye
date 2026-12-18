@@ -239,18 +239,19 @@ def sync(db, camera, revision, objects, face_centers=(), identities=()):
     return visible
 
 
-def building_sighting(db, camera, revision, identities, objects, *, version=None):
+def building_sighting(db, camera, revision, identities, objects, *, version=None, tracked=()):
     """Report a fresh detection at a placed camera, never a cached frame."""
     bodies = sum(obj["label"] == "person" for obj in objects)
     if not identities and not bodies:
         return
     ids = sorted({int(person) for person in identities if person})
     db.execute("""
-        INSERT INTO building_presence AS old(camera_id,revision,pin_version,seen,people,total)
+        INSERT INTO building_presence AS old(camera_id,revision,pin_version,seen,people,total,tracked)
         SELECT c.id,c.revision,b.version,clock_timestamp(),
                CASE WHEN f.faces THEN %s::integer[] ELSE '{}'::integer[] END,
                greatest(CASE WHEN f.faces THEN %s::int ELSE 0 END,
-                        CASE WHEN f.people THEN %s::int ELSE 0 END)
+                        CASE WHEN f.people THEN %s::int ELSE 0 END),
+               CASE WHEN f.faces THEN %s::integer[] ELSE '{}'::integer[] END
         FROM cameras c JOIN building_pins b ON b.camera_id=c.id
         CROSS JOIN LATERAL (
           SELECT coalesce((c.data->'engines'->>'faces')::boolean,true) AS faces,
@@ -261,7 +262,7 @@ def building_sighting(db, camera, revision, identities, objects, *, version=None
           AND ((f.faces AND %s) OR (f.people AND %s))
         ON CONFLICT(camera_id) DO UPDATE SET revision=excluded.revision,
             pin_version=excluded.pin_version,seen=excluded.seen,
-            people=excluded.people,total=excluded.total
+            people=excluded.people,total=excluded.total,tracked=excluded.tracked
         WHERE old.seen<excluded.seen-interval '1 second'
-           OR old.people<>excluded.people OR old.total<>excluded.total
-    """, (ids, len(identities), bodies, camera, revision, version, bool(identities), bool(bodies)))
+           OR old.people<>excluded.people OR old.total<>excluded.total OR old.tracked<>excluded.tracked
+    """, (ids, len(identities), bodies, list(tracked), camera, revision, version, bool(identities), bool(bodies)))

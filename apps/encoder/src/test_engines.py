@@ -63,7 +63,7 @@ class Engines(unittest.TestCase):
         scene.building_sighting(db, 3, 2, [], [{"label":"chair"}], version=5)
         db.execute.assert_not_called()
         scene.building_sighting(db, 3, 2, [7, None], [{"label":"person"}], version=5)
-        self.assertEqual(db.execute.call_args.args[1], ([7], 2, 1, 3, 2, 5, True, True))
+        self.assertEqual(db.execute.call_args.args[1], ([7], 2, 1, [], 3, 2, 5, True, True))
         only_face = dict(faces=True, people=False, objects=False, desks=False, attendance=False, archive=False)
         self.assertTrue(monitor_enabled(only_face, False, 5))
         self.assertFalse(monitor_enabled(only_face, False, None))

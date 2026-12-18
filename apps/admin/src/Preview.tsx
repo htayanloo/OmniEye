@@ -2,11 +2,11 @@ import { Icon } from "./Icon.tsx";
 import React, { useEffect, useState } from "react";
 import { validStream } from "./model.ts";
 import { follow } from "./feed.ts";
-type Props = { stream: string; autoPlay?: boolean } & (
+type Props = { onSample?: (blob: Blob)=>void; stream: string; autoPlay?: boolean } & (
   | { editor: { running: boolean; run: (value: boolean) => void; deskMode: boolean; overlay: React.ReactNode }; takePhoto?: never }
   | { takePhoto: (image: Blob) => void; editor?: never }
 );
-export function Preview({ stream, autoPlay = false, editor, takePhoto }: Props) {
+export function Preview({ onSample, stream, autoPlay = false, editor, takePhoto }: Props) {
   const [localRunning, setLocalRunning] = useState(autoPlay);
   const running = editor?.running ?? localRunning;
   const run = editor?.run ?? setLocalRunning;
@@ -32,6 +32,7 @@ export function Preview({ stream, autoPlay = false, editor, takePhoto }: Props) 
       stream,
       controller.signal,
       (blob) => {
+        onSample?.(blob);
         setFrame({
           blob,
           url: URL.createObjectURL(blob),
@@ -48,7 +49,7 @@ export function Preview({ stream, autoPlay = false, editor, takePhoto }: Props) 
       },
     );
     return () => controller.abort();
-  }, [running, visible, stream, run]);
+  }, [running, visible, stream, run, onSample]);
   useEffect(
     () => () => {
       if (frame) URL.revokeObjectURL(frame.url);

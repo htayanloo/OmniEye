@@ -1,7 +1,8 @@
+import { ReviewPhoto } from "./ReviewPhoto.tsx";
 import { useEffect, useRef, useState } from "react";
 import { request, type FaceTest } from "./api.ts";
 import { today } from "./report.ts";
-type Face = FaceTest["faces"][number] & { portrait: string };
+type Face = FaceTest["faces"][number] & { portrait: string; suggestion?: number; pose?: string };
 type Frame = [number, string, string, Face[]];
 const initial = () => ({
   start: today(),
@@ -158,6 +159,8 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
                   {face.name ?? "Unknown"}
                 </strong>
                 <span>{row[2]}</span>
+                {face.suggestion && <small>Review track suggestion</small>}
+                {face.pose && <small>{face.pose.replaceAll("_"," ")}</small>}
                 <time dir="ltr">{row[1]}</time>
               </button>
             )),
@@ -223,6 +226,7 @@ export function Archive({ enroll }: { enroll: (photo: string) => void }) {
                   Delete frame
                 </button>
               </div>
+              <ReviewPhoto src={full.src} face={full.face}/>
             </>
           )}
         </dialog>

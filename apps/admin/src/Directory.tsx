@@ -9,7 +9,7 @@ import {
 import { captureCandidate, directions, labels, poseProgress } from "./pose.ts";
 import { usePose } from "./usePose.ts";
 import { Webcam } from "./Webcam.tsx";
-import { Preview } from "./Preview.tsx";
+import { CameraEnrollment } from "./CameraEnrollment.tsx";
 import type { Camera } from "./model.ts";
 import { useCallback, useEffect, useState } from "react";
 import { request } from "./api.ts";
@@ -263,15 +263,16 @@ export function Directory({
             <h3>
               Profile photos{" "}
               <em aria-live="polite">
-                {draft.photos.length.toLocaleString("en-US")} of 6
+                {draft.photos.length.toLocaleString("en-US")} of {photoLimit}
               </em>
             </h3>
             {draft.photos.length < photoLimit ? (
               <>
                 <p>
-                  Use a clear front view and a three-quarter view from each side.
-                  Keep both eyes visible. For the sixth photo, use the entrance camera
-                  at the angle people normally walk past. Include only this person.
+                  Start with a clear front view. Turn to each side, then lower your chin
+                  and turn again. Keep both eyes visible. For overhead cameras, add
+                  3–4 clear shots from the actual route using Registered camera or Archive.
+                  Include only this person.
                 </p>
                 <small>
                   Selecting Webcam starts the camera and automatically captures one photo
@@ -335,7 +336,8 @@ export function Directory({
                           ))}
                         </select>
                       </label>
-                      <Preview
+                      <CameraEnrollment
+                        busy={busy} add={addCapture}
                         key={networkCamera.id}
                         stream={networkCamera.stream}
                         takePhoto={takePhoto}
@@ -350,7 +352,7 @@ export function Directory({
               </>
             ) : (
               <p role="status">
-                Six photos selected. Remove a photo to replace it.
+                Photo limit reached. Remove a photo to replace it.
               </p>
             )}
             {webcam && (
@@ -358,7 +360,7 @@ export function Directory({
                 <strong>
                   {remaining.length
                     ? "Remaining angles"
-                    : "All five angles captured"}
+                    : "All nine angles captured"}
                 </strong>
                 {Object.entries(directions).map(([key, title]) => {
                   const done = !remaining.includes(key);

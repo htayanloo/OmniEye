@@ -18,15 +18,15 @@ test("only retained photos with a known direction count towards progress", () =>
   ]);
   assert.deepEqual(
     poseProgress(["a", "b", "c", "d", "e", "pending"], results).remaining,
-    ["right", "up", "down"],
+    ["right", "up", "down", "down_left", "down_right", "far_left", "far_right"],
   );
   assert.deepEqual(poseProgress(["b", "d"], results).remaining, [
     "right",
     "left",
     "up",
-    "down",
+    "down", "down_left", "down_right", "far_left", "far_right",
   ]);
-  assert.equal(poseProgress([], results).remaining.length, 5);
+  assert.equal(poseProgress([], results).remaining.length, 9);
 });
 
 test("capture requires consecutive valid frames and resets on interruptions", () => {
@@ -62,11 +62,12 @@ test("capture requires consecutive valid frames and resets on interruptions", ()
   }
 });
 
-test("five poses complete the session once, deleting a photo reopens its pose", () => {
+test("nine poses complete the session once, deleting a photo reopens its pose", () => {
   const results = new Map<string, Direction>();
   const photos: string[] = [];
   const stable = stableCapture();
   for (const direction of [
+    "down_left", "down_right", "far_left", "far_right",
     "up",
     "front",
     "front",
@@ -91,9 +92,9 @@ test("five poses complete the session once, deleting a photo reopens its pose", 
       }
     }
   }
-  assert.equal(photos.length, 5);
+  assert.equal(photos.length, 9);
   assert.deepEqual(poseProgress(photos, results).remaining, []);
-  photos.splice(1, 1);
+  photos.splice(5, 1);
   assert.deepEqual(poseProgress(photos, results).remaining, ["front"]);
 });
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initialView, projection, position, levels, who, type CameraPin } from "../src/buildingModel.ts";
+import { initialView, projection, position, levels, who, sightingRows, type CameraPin } from "../src/buildingModel.ts";
 
 test("each floor and courtyard round-trip through orbit, zoom and pan", () => {
   for (const level of levels) for (const yaw of [-3, -.3, 0, .49, 1.57, 2.4]) {
@@ -26,6 +26,15 @@ test("overview fits the complete site on narrow screens", () => {
 });
 
 test("a person without an identity stays unidentified", () => {
+  assert.equal(who({names:["Sam"],tracked:[true],total:1} as CameraPin),"Sam · Tracked");
   assert.equal(who({names:[],total:1} as CameraPin),"Unidentified person");
   assert.equal(who({names:["Sam"],total:2} as CameraPin),"Sam · Unidentified person");
+});
+
+test("same names, missing photos and unidentified visitors keep their own rows", () => {
+  const camera = {names:["Sam","Lee","Sam"],photoIds:[8,null,21],total:4} as CameraPin;
+  assert.deepEqual(sightingRows(camera),[
+    {name:"Sam",photo:8},{name:"Lee",photo:null},{name:"Sam",photo:21},
+    {name:"Unidentified person",photo:null}
+  ]);
 });

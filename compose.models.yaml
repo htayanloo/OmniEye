@@ -1,0 +1,14 @@
+# Optional read-only weights, kept outside the image and repository.
+x-models: &models
+  volumes:
+    - ${OMNI_MODELS_DIR:?Specify an absolute local model directory}:/models:ro
+  environment:
+    FACE_MODEL: ${FACE_MODEL:-sface}
+    FACE_FINGERPRINT: ${FACE_FINGERPRINT:-}
+    MODEL_THRESHOLD: ${MODEL_THRESHOLD:-}
+    OBJECT_MODEL: ${OBJECT_MODEL:-nanodet}
+
+services:
+  app: *models
+  encoder: *models
+  monitor: *models

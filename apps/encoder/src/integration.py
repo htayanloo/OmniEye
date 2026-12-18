@@ -100,14 +100,14 @@ def main():
     api("rtsp/discover", "POST", {"ip":"10.1.1.1","end":"10.1.2.1"}, 400)
     group = api("groups", "POST", "تست")
     images = []
-    for shade in (50, 180, 90, 110, 130, 150, 210):
+    for shade in range(30, 240, 10):
         ok, data = cv2.imencode(".jpg", np.full((160, 160, 3), shade, np.uint8))
         assert ok
         images.append("data:image/jpeg;base64," + base64.b64encode(data).decode())
-    batch = dict(name="six photos", group_id=group, photos=images[:6])
+    batch = dict(name="twenty photos", group_id=group, photos=images[:20])
     api("people", "POST", dict(batch, photos=images), 400)
     batch_id = api("people", "POST", batch)
-    assert api(f"people/{batch_id}/1") == images[:6]
+    assert api(f"people/{batch_id}/1") == images[:20]
     api(f"people/{batch_id}/1", "PUT", dict(batch, photos=images[1:]))
     assert api(f"people/{batch_id}/2") == images[1:]
     api(f"people/{batch_id}/1/status",status=409)
@@ -197,8 +197,9 @@ def main():
         api("building/layout","PUT",layout,409)
         assert api("building/layout")["maps"]==layout["maps"]
         api("building","PUT",dict(pin,version=1,layout_version=1),409)
-        scene.building_sighting(db, eid, 1, [pid, None], [], version=1)
+        scene.building_sighting(db, eid, 1, [pid, None], [], version=1, tracked=[pid])
         mapped = api("building")[-1]
+        assert mapped["tracked"] == [True]
         assert mapped["names"] == ["test"] and mapped["total"] == 2
         assert mapped["point"] == pin["point"] and mapped["health"] == "Online"
         api("building", "PUT", dict(pin,version=1,point=dict(level=0,x=.5,y=.7)), 204)

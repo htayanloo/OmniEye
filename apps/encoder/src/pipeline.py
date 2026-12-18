@@ -100,14 +100,17 @@ class Tracks:
         self.tracker = sv.ByteTrack(track_activation_threshold=.85, lost_track_buffer=15,
                                     frame_rate=4, minimum_consecutive_frames=1)
         self.recent = {}
+        self.peaks = {}
         self.last = 0
 
     def update(self, faces):
         now = time.monotonic()
         if now - self.last > 3:
             self.tracker.reset()
+            self.peaks.clear()
             self.recent.clear()
         self.last = now
+        self.peaks = {k:v for k,v in self.peaks.items() if now-v[0]<1.5}
         self.recent = {k: v for k, v in self.recent.items() if now - v[0] < 2}
         if faces is None or not len(faces):
             self.recent.clear()
@@ -122,6 +125,18 @@ class Tracks:
             return {}
         return dict(zip(tracked.data["index"], tracked.tracker_id))
 
+    def usable(self, track, zone, score):
+        # A short rolling peak avoids matching badly degraded crops. A new
+        # zone starts independently, and rejected samples never extend the peak.
+        if track is None:
+            return True
+        key = (track,zone)
+        old = self.peaks.get(key)
+        if old is None or score>old[1]:
+            self.peaks[key] = (self.last,score)
+            return True
+        return score >= old[1]*.55
+
     def skip(self, track, patch, zone):
         if track is None or track not in self.recent:
             return False
@@ -134,4 +149,10 @@ def quality(cv, crop, face):
     sharpness = cv.Laplacian(crop, cv.CV_32F).var()
     light = 1 - abs(float(crop.mean()) - 128) / 160
     eyes = abs(float(face[6] - face[4]))
-    return float(face[14]) * light * eyes * (1 + min(float(sharpness), 400) / 400)
+    # Down-weight extreme yaw and pitch without excluding downward views.
+    dx = (float(face[8]) - (face[4]+face[6])/2) / max(eyes,1)
+    eye_y = (face[5]+face[7])/2
+    mouth_y = (face[11]+face[13])/2
+    dy = (face[9]-eye_y)/max(mouth_y-eye_y,1) - .55
+    geometry = 1/(1+abs(dx)+abs(dy))
+    return float(face[14] * light * eyes * geometry * (1 + min(float(sharpness), 400) / 400))

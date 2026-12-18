@@ -58,6 +58,7 @@ async fn recognize(
         revision,
         faces,
         objects,
+        track_people: faces && objects && (engines.people || (engines.desks && has_desks)),
     };
     let thumbnails = options.thumbnails && faces && engines.archive;
     let mut output = webcam::analyze(&s, &jpeg, thumbnails, mode).await?;
